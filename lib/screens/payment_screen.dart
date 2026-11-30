@@ -61,6 +61,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
           _timer?.cancel();
           Navigator.of(context).pop(latest);
           return;
+        case OrderState.cancelled:
         case OrderState.paymentFailed:
           _fail(latest.reason ?? 'The payment was not approved.');
           return;

@@ -21,6 +21,14 @@ import { type SessionStore, type User, type UserStore } from './store.js';
 const SESSION_DAYS = 30;
 const RESET_MINUTES = 10;
 
+/** For logs: fa***@gmail.com or 25078***456. */
+function mask(to: Identifier): string {
+  const v = to.value;
+  return to.kind === 'email'
+    ? `${v.slice(0, 2)}***${v.slice(v.indexOf('@'))}`
+    : `${v.slice(0, 5)}***${v.slice(-3)}`;
+}
+
 export interface AuthDeps {
   users: UserStore;
   sessions: SessionStore;
@@ -36,6 +44,11 @@ export function publicUser(user: User) {
     name: user.name,
     email: user.email ?? null,
     phone: user.phone ? `+${user.phone}` : null,
+    payoutPhone: user.payoutPhone ? `+${user.payoutPhone}` : null,
+    address: user.address ?? null,
+    org: user.org
+      ? { name: user.org.name, kind: user.org.kind, status: user.org.status }
+      : null,
   };
 }
 
@@ -114,14 +127,17 @@ export function registerAuthRoutes(app: Express, deps: AuthDeps): void {
   async function sendCode(purpose: OtpPurpose, to: Identifier, res: Response): Promise<boolean> {
     try {
       const code = await otp.issue(purpose, to);
+      console.log(`[auth] ${purpose} code sent to ${mask(to)}`);
+      console.log(`[auth] ${purpose} code sent to ${mask(to)}`);
       res.json({ ok: true, ...(deps.exposeCodes ? { devCode: code } : {}) });
     } catch (error) {
       if (error instanceof RateLimitError) {
         res.status(429).json({ error: error.message, retryAfter: error.retryAfterSeconds });
       } else if (error instanceof OtpUnavailableError) {
+        console.warn(`[auth] could not send ${purpose} code to ${mask(to)}: ${error.message}`);
         res.status(400).json({ error: error.message });
       } else {
-        console.error('Could not send a code:', error);
+        console.error(`[auth] could not send ${purpose} code to ${mask(to)}:`, error);
         res.status(502).json({ error: 'We could not send the code. Please try again.' });
       }
       return false;

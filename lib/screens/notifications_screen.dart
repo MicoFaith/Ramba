@@ -6,7 +6,7 @@ import '../widgets/product_grid.dart' show FadeUp;
 import '../widgets/shop_page.dart';
 import '../widgets/tab_header.dart';
 
-/// Messages for the person: new arrivals, order updates and tips.
+/// Order updates for what you bought, rented, sold or claimed.
 class NotificationsScreen extends StatefulWidget {
   const NotificationsScreen({super.key});
 
@@ -17,15 +17,12 @@ class NotificationsScreen extends StatefulWidget {
 class _NotificationsScreenState extends State<NotificationsScreen> {
   // Which messages were unread when the page opened. They keep their dot while
   // the person reads them, even though everything counts as read right away.
-  late final Set<AppNotification> _wasUnread =
-      notifications.items.where((n) => n.unread).toSet();
+  final Set<String> _dots = {};
 
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      notifications.markAllRead();
-    });
+    notifications.load();
   }
 
   @override
@@ -36,12 +33,20 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         listenable: notifications,
         builder: (context, _) {
           final items = notifications.items;
+          for (final n in items) {
+            if (n.unread) _dots.add(n.id);
+          }
+          if (notifications.unreadCount > 0) {
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              notifications.markAllRead();
+            });
+          }
           if (items.isEmpty) {
             return EmptyState(
               scale: s,
               icon: Icons.notifications_none_rounded,
               title: 'Nothing new',
-              message: 'Order updates and new arrivals will show up here.',
+              message: 'When an order moves, for example when it ships, you will see it here.',
             );
           }
           return ListView.separated(
@@ -53,7 +58,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
               delay: Duration(milliseconds: 50 * index),
               child: _NotificationTile(
                 notification: items[index],
-                showDot: _wasUnread.contains(items[index]),
+                showDot: _dots.contains(items[index].id),
                 scale: s,
               ),
             ),

@@ -3,6 +3,8 @@ import 'package:material_ui/material_ui.dart';
 import '../state/app_nav.dart';
 import '../state/cart.dart';
 import '../state/favorites.dart';
+import '../state/listings.dart';
+import '../state/notifications.dart';
 import '../utils/layout.dart';
 import '../widgets/auth_widgets.dart' show AuthMetrics;
 import '../widgets/home_widgets.dart';
@@ -11,8 +13,9 @@ import 'cart_screen.dart';
 import 'categories_screen.dart';
 import 'favorites_screen.dart';
 import 'home_screen.dart';
+import 'profile_screen.dart';
 
-/// The signed-in app: four tabs (Home, Categories, Favorites, Cart) over a
+/// The signed-in app: five tabs (Home, Categories, Favorites, Cart, Account) over a
 /// soft moving background, with the bottom navigation bar.
 class HomeShell extends StatefulWidget {
   const HomeShell({super.key});
@@ -27,6 +30,9 @@ class _HomeShellState extends State<HomeShell> {
     super.initState();
     AppTabs.current.value = AppTabs.home;
     AppTabs.current.addListener(_hideMessage);
+    // Pull in what other people are selling, renting and giving away.
+    listings.refresh();
+    notifications.load();
   }
 
   @override
@@ -70,6 +76,7 @@ class _HomeShellState extends State<HomeShell> {
                         onBrowse: () => _select(AppTabs.home),
                       ),
                       const CartScreen(),
+                      const AccountTab(),
                     ],
                   ),
                 ),
@@ -90,6 +97,7 @@ class _HomeShellState extends State<HomeShell> {
                         0,
                         favorites.products.length,
                         cart.itemCount,
+                        0,
                       ],
                     ),
                   ),

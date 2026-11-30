@@ -9,6 +9,7 @@ import 'services/session_store.dart';
 import 'state/cart.dart';
 import 'state/favorites.dart';
 import 'state/notifications.dart';
+import 'state/recent.dart';
 import 'state/session.dart';
 import 'theme/ramba_theme.dart';
 
@@ -47,6 +48,7 @@ class _RambaAppState extends State<RambaApp> {
   void _backToLogin() {
     favorites.clear();
     cart.clear();
+    recentlyViewed.clear();
     notifications.reset();
     sessionStore.clear();
     _navigatorKey.currentState?.pushAndRemoveUntil(

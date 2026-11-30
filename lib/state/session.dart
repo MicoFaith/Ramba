@@ -1,5 +1,21 @@
 import 'package:flutter/foundation.dart';
 
+/// An organisation account (school, church, charity...). Only verified ones can
+/// claim donated items.
+class OrgInfo {
+  const OrgInfo({required this.name, required this.kind, required this.verified});
+
+  final String name;
+  final String kind;
+  final bool verified;
+
+  factory OrgInfo.fromJson(Map<String, dynamic> json) => OrgInfo(
+        name: json['name'] as String,
+        kind: json['kind'] as String? ?? 'other',
+        verified: json['status'] == 'verified',
+      );
+}
+
 /// The person who is logged in.
 class AccountUser {
   const AccountUser({
@@ -7,6 +23,9 @@ class AccountUser {
     required this.name,
     this.email,
     this.phone,
+    this.payoutPhone,
+    this.org,
+    this.address,
   });
 
   final String id;
@@ -16,11 +35,37 @@ class AccountUser {
   /// With the country code, for example `+250788123456`.
   final String? phone;
 
+  /// Where the person's selling money is sent (an MTN number).
+  final String? payoutPhone;
+
+  /// Set when the account is registered as an organisation.
+  final OrgInfo? org;
+
+  /// The last delivery address they used, to fill in next time.
+  final String? address;
+
+  bool get isVerifiedOrg => org?.verified ?? false;
+
+  AccountUser copyWith({String? payoutPhone, OrgInfo? org, String? address}) => AccountUser(
+        id: id,
+        name: name,
+        email: email,
+        phone: phone,
+        payoutPhone: payoutPhone ?? this.payoutPhone,
+        org: org ?? this.org,
+        address: address ?? this.address,
+      );
+
   factory AccountUser.fromJson(Map<String, dynamic> json) => AccountUser(
         id: json['id'] as String,
         name: json['name'] as String,
         email: json['email'] as String?,
         phone: json['phone'] as String?,
+        payoutPhone: json['payoutPhone'] as String?,
+        org: json['org'] == null
+            ? null
+            : OrgInfo.fromJson(json['org'] as Map<String, dynamic>),
+        address: json['address'] as String?,
       );
 
   /// First letter of the name, for the round profile picture.
@@ -57,6 +102,12 @@ class AppSession extends ChangeNotifier {
 
   void signIn(String token, AccountUser user) {
     _token = token;
+    _user = user;
+    notifyListeners();
+  }
+
+  /// Replaces the person's details, for example after registering an organisation.
+  void updateUser(AccountUser user) {
     _user = user;
     notifyListeners();
   }

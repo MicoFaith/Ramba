@@ -213,7 +213,12 @@ class _OtpScreenState extends State<OtpScreen> {
           left: _margin * s,
           right: _margin * s,
           height: 16 * s,
-          child: _MessageLine(s: s, error: _error, info: _info),
+          child: _MessageLine(
+            s: s,
+            error: _error,
+            info: _info,
+            isEmail: _to.isEmail,
+          ),
         ),
         Positioned(
           top: 376 * s,
@@ -257,9 +262,15 @@ class _OtpScreenState extends State<OtpScreen> {
 /// One line under the code boxes: an error, a confirmation, or (in debug
 /// builds only) a reminder of the demo code.
 class _MessageLine extends StatelessWidget {
-  const _MessageLine({required this.s, this.error, this.info});
+  const _MessageLine({
+    required this.s,
+    required this.isEmail,
+    this.error,
+    this.info,
+  });
 
   final double s;
+  final bool isEmail;
   final String? error;
   final String? info;
 
@@ -273,8 +284,10 @@ class _MessageLine extends StatelessWidget {
     } else if (info != null) {
       text = info;
       color = RambaColors.brandGreen;
-    } else if (kDebugMode) {
+    } else if (kDebugMode && authService.codeHint != null) {
       text = authService.codeHint;
+    } else if (isEmail) {
+      text = 'Can\'t find it? Check your spam folder.';
     }
 
     return AnimatedSwitcher(

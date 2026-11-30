@@ -1,8 +1,10 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../data/products.dart';
 import '../navigation/ramba_route.dart';
 import '../state/cart.dart';
+import '../state/listings.dart';
 import '../services/order_service.dart';
 import '../state/notifications.dart';
 import '../state/session.dart';
@@ -22,11 +24,6 @@ enum PaymentMethod {
     'MTN Mobile Money',
     'Approve with your MoMo PIN',
     Icons.phone_android_rounded,
-  ),
-  onHandover(
-    'Pay on handover',
-    'Pay in cash when you receive it',
-    Icons.handshake_outlined,
   );
 
   const PaymentMethod(this.title, this.subtitle, this.icon);
@@ -36,10 +33,27 @@ enum PaymentMethod {
   final IconData icon;
 }
 
-/// The last step before buying: where to deliver, how to pay, and a final
-/// look at the order. MoMo payments are confirmed by the server.
+/// One item to rent for a number of days. Renting skips the cart, like
+/// "Buy now".
+class RentRequest {
+  const RentRequest(this.product, this.days);
+
+  final Product product;
+  final int days;
+
+  int get fee => product.rentPerDayFrw * days;
+  int get deposit => product.depositFrw;
+  int get total => fee + deposit;
+}
+
+/// The last step before buying or renting: where to deliver, how to pay, and a
+/// final look at the order. MoMo payments are confirmed by the server, and
+/// Ramba holds the money until the customer confirms they received the item.
 class CheckoutScreen extends StatefulWidget {
-  const CheckoutScreen({super.key});
+  const CheckoutScreen({super.key, this.rent});
+
+  /// Set to rent one item instead of buying what is in the cart.
+  final RentRequest? rent;
 
   @override
   State<CheckoutScreen> createState() => _CheckoutScreenState();
@@ -62,6 +76,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     if (user != null) {
       _name.text = user.name;
       _phone.text = user.phoneDigits;
+      _address.text = user.address ?? '';
     }
   }
 
@@ -89,21 +104,22 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       HapticFeedback.mediumImpact();
       return;
     }
-    if (cart.isEmpty) return;
+    if (_isEmpty) return;
 
     setState(() => _placing = true);
-    final momo = _method == PaymentMethod.mobileMoney;
     OrderResult order;
     try {
       order = await orderService.createOrder(
         items: [
-          for (final line in cart.lines)
-            OrderItem(line.product.id, line.quantity),
+          if (widget.rent case final rent?)
+            OrderItem(rent.product.id, 1, rentDays: rent.days)
+          else
+            for (final line in cart.lines)
+              OrderItem(line.product.id, line.quantity),
         ],
         name: _name.text.trim(),
         phone: _phone.text.trim(),
         address: _address.text.trim(),
-        method: momo ? 'momo' : 'cash',
       );
     } on OrderException catch (e) {
       if (!mounted) return;
@@ -135,19 +151,13 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
     final total = order.totalFrw;
     final count = order.itemCount;
-    cart.clear();
-    notifications.add(
-      AppNotification(
-        title: 'Order ${order.id} placed',
-        body: momo
-            ? '$count ${count == 1 ? 'item' : 'items'}, ${formatFrw(total)} paid with MTN Mobile Money. '
-                'We will call ${_phone.text.trim()} to arrange delivery.'
-            : '$count ${count == 1 ? 'item' : 'items'}, ${formatFrw(total)} to pay on handover. '
-                'We will call ${_phone.text.trim()} to arrange delivery.',
-        when: 'Just now',
-        icon: Icons.receipt_long_outlined,
-      ),
-    );
+    if (widget.rent == null) cart.clear();
+    listings.refresh(); // stock changed
+    notifications.load();
+    final user = session.user;
+    if (user != null) {
+      session.updateUser(user.copyWith(address: _address.text.trim()));
+    }
 
     Navigator.of(context).pushReplacement(
       rambaRoute<void>(
@@ -157,9 +167,30 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
           itemCount: count,
           method: _method,
           testMode: order.testMode,
+          renting: widget.rent != null,
         ),
       ),
     );
+  }
+
+  bool get _isEmpty => widget.rent == null && cart.isEmpty;
+  int get _total => widget.rent?.total ?? cart.subtotal;
+
+  List<_Row> get _rows {
+    final rent = widget.rent;
+    if (rent != null) {
+      return [
+        _Row(
+          rent.product,
+          'Rent for ${rent.days} ${rent.days == 1 ? 'day' : 'days'}',
+          rent.fee,
+        ),
+      ];
+    }
+    return [
+      for (final line in cart.lines)
+        _Row(line.product, 'Qty ${line.quantity}', line.total),
+    ];
   }
   @override
   Widget build(BuildContext context) {
@@ -211,14 +242,10 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                     ),
                   ),
                 RambaButton(
-                  label: _placing
-                      ? 'Placing order'
-                      : _method == PaymentMethod.mobileMoney
-                          ? 'Pay ${formatFrw(cart.subtotal)}'
-                          : 'Place order · ${formatFrw(cart.subtotal)}',
+                  label: _placing ? 'Placing order' : 'Pay ${formatFrw(_total)}',
                   icon: _placing ? null : Icons.lock_outline_rounded,
                   loading: _placing,
-                  onTap: cart.isEmpty ? null : _placeOrder,
+                  onTap: _isEmpty ? null : _placeOrder,
                 ),
               ],
             ),
@@ -228,7 +255,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       builder: (context, s, width) => ListenableBuilder(
         listenable: cart,
         builder: (context, _) {
-          if (cart.isEmpty && !_placing) {
+          if (_isEmpty && !_placing) {
             return EmptyCheckout(scale: s);
           }
           return ListView(
@@ -241,7 +268,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                 padding: EdgeInsets.all(12 * s),
                 child: Column(
                   children: [
-                    for (final line in cart.lines)
+                    for (final line in _rows)
                       Padding(
                         padding: EdgeInsets.symmetric(vertical: 5 * s),
                         child: Row(
@@ -274,7 +301,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                                     ),
                                   ),
                                   Text(
-                                    'Qty ${line.quantity}',
+                                    line.detail,
                                     style: rambaText(
                                       size: 11.8 * s,
                                       color: RambaColors.mutedText,
@@ -299,7 +326,10 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                 ),
               ),
               SizedBox(height: 10 * s),
-              OrderTotals(scale: s),
+              if (widget.rent case final rent?)
+                _RentTotals(rent: rent, scale: s)
+              else
+                OrderTotals(scale: s),
               SizedBox(height: 22 * s),
               _SectionTitle(number: 2, title: 'Delivery details', scale: s),
               _Field(
@@ -366,10 +396,10 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                     SizedBox(width: 8 * s),
                     Expanded(
                       child: Text(
-                        _method == PaymentMethod.mobileMoney
-                            ? 'You will get a prompt on the phone number above. '
-                                'Enter your MoMo PIN to approve. It must be an MTN number (078 or 079).'
-                            : 'Pay the delivery person when your order arrives.',
+                        'You will get a prompt on the phone number above. '
+                        'Enter your MoMo PIN to approve. It must be an MTN number (078 or 079). '
+                        'Ramba holds your money until you confirm you received your order, '
+                        'and returns it if the seller cannot deliver.',
                         style: rambaText(
                           size: 11.8 * s,
                           color: RambaColors.mutedText,
@@ -384,6 +414,77 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             ],
           );
         },
+      ),
+    );
+  }
+}
+
+class _Row {
+  const _Row(this.product, this.detail, this.total);
+
+  final Product product;
+  final String detail;
+  final int total;
+}
+
+/// The money for a rental: the fee, plus a deposit that comes back.
+class _RentTotals extends StatelessWidget {
+  const _RentTotals({required this.rent, required this.scale});
+
+  final RentRequest rent;
+  final double scale;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = scale;
+    Widget row(String label, String value, {bool bold = false}) => Padding(
+          padding: EdgeInsets.symmetric(vertical: 3 * s),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  label,
+                  style: rambaText(
+                    size: 13 * s,
+                    color: RambaColors.mutedText,
+                    weight: 400,
+                  ),
+                ),
+              ),
+              Text(
+                value,
+                style: rambaText(
+                  size: (bold ? 15 : 13.5) * s,
+                  color: bold ? RambaColors.greenText : RambaColors.strongText,
+                  weight: bold ? 800 : 600,
+                ),
+              ),
+            ],
+          ),
+        );
+    return GlassCard(
+      padding: EdgeInsets.all(14 * s),
+      child: Column(
+        children: [
+          row('Rental fee', formatFrw(rent.fee)),
+          row('Refundable deposit', formatFrw(rent.deposit)),
+          Divider(height: 16 * s, color: RambaColors.divider),
+          row('Total today', formatFrw(rent.total), bold: true),
+          SizedBox(height: 4 * s),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: Text(
+              'The deposit comes back to your MoMo number once the seller '
+              'has the item back.',
+              style: rambaText(
+                size: 11.8 * s,
+                color: RambaColors.mutedText,
+                weight: 400,
+                height: 1.35,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

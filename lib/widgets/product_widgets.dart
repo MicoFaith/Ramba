@@ -29,7 +29,36 @@ class ProductImage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final asset = product.imageAsset;
-    if (asset == null) return _placeholder(context);
+    final photo = product.photos.isEmpty ? null : product.photos.first;
+    if (asset == null && photo == null) return _placeholder(context);
+
+    Widget fade(
+      BuildContext context,
+      Widget child,
+      int? frame,
+      bool wasSynchronouslyLoaded,
+    ) {
+      if (wasSynchronouslyLoaded) return child;
+      return AnimatedOpacity(
+        opacity: frame == null ? 0 : 1,
+        duration: motion(context, const Duration(milliseconds: 250)),
+        child: child,
+      );
+    }
+
+    if (asset == null) {
+      return Image.network(
+        photo!,
+        fit: BoxFit.cover,
+        alignment: alignment,
+        filterQuality: FilterQuality.medium,
+        semanticLabel: product.name,
+        gaplessPlayback: true,
+        frameBuilder: (context, child, frame, sync) =>
+            fade(context, child, frame, sync),
+        errorBuilder: (context, error, stack) => _placeholder(context),
+      );
+    }
     return Image.asset(
       asset,
       fit: BoxFit.cover,
@@ -37,17 +66,20 @@ class ProductImage extends StatelessWidget {
       filterQuality: FilterQuality.high,
       semanticLabel: product.name,
       gaplessPlayback: true,
-      frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
-        if (wasSynchronouslyLoaded) return child;
-        return AnimatedOpacity(
-          opacity: frame == null ? 0 : 1,
-          duration: motion(context, const Duration(milliseconds: 250)),
-          child: child,
-        );
-      },
+      frameBuilder: (context, child, frame, sync) =>
+          fade(context, child, frame, sync),
       errorBuilder: (context, error, stack) => _placeholder(context),
     );
   }
+
+  /// A soft colour for each kind of item, so the grid does not look flat.
+  static List<Color> _tint(ProductCategory category) => switch (category) {
+        ProductCategory.livingRoom => const [Color(0xFFF8F3E9), Color(0xFFE6D9BE)],
+        ProductCategory.bedroom => const [Color(0xFFF1F3FA), Color(0xFFD3DAEE)],
+        ProductCategory.dining => const [Color(0xFFFAF1EB), Color(0xFFEBD3C4)],
+        ProductCategory.storage => const [Color(0xFFF4F7F2), Color(0xFFD5E0D3)],
+        ProductCategory.equipment => const [Color(0xFFF5F0F8), Color(0xFFDDD0E6)],
+      };
 
   Widget _placeholder(BuildContext context) {
     return Semantics(
@@ -55,11 +87,11 @@ class ProductImage extends StatelessWidget {
       image: true,
       child: ExcludeSemantics(
         child: DecoratedBox(
-          decoration: const BoxDecoration(
+          decoration: BoxDecoration(
             gradient: RadialGradient(
-              center: Alignment(0, -0.2),
+              center: const Alignment(0, -0.2),
               radius: 0.95,
-              colors: [Color(0xFFF4F7F2), Color(0xFFD5E0D3)],
+              colors: _tint(product.category),
             ),
           ),
           child: Center(
@@ -436,7 +468,7 @@ class ProductCard extends StatelessWidget {
       button: true,
       onTap: () => openProduct(context, product),
       label:
-          '${product.name}, ${product.type}, ${formatFrw(product.priceFrw)}, rated ${product.rating.toStringAsFixed(1)}',
+          '${product.name}, ${product.badge ?? product.type}, ${product.priceLabel}, ${product.reviews > 0 ? 'rated ${product.rating.toStringAsFixed(1)}' : 'sold by ${product.sellerName}'}',
       child: DecoratedBox(
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(18 * s),
@@ -475,12 +507,12 @@ class ProductCard extends StatelessWidget {
                             ),
                           ),
                         ),
-                        if (product.tag != null)
+                        if (product.badge != null)
                           Positioned(
                             top: 8 * s,
                             left: 8 * s,
                             child: ExcludeSemantics(
-                              child: ProductTag(text: product.tag!, scale: s),
+                              child: ProductTag(text: product.badge!, scale: s),
                             ),
                           ),
                         if (hasVideo)
@@ -534,7 +566,9 @@ class ProductCard extends StatelessWidget {
                           SizedBox(height: 2 * s),
                           SizedBox(
                             height: _ratingHeight(s, ts),
-                            child: RatingLine(product: product, scale: s),
+                            child: product.reviews > 0
+                                ? RatingLine(product: product, scale: s)
+                                : SellerLine(product: product, scale: s),
                           ),
                         ],
                       ),
@@ -552,7 +586,7 @@ class ProductCard extends StatelessWidget {
                                 fit: BoxFit.scaleDown,
                                 alignment: Alignment.centerLeft,
                                 child: Text(
-                                  formatFrw(product.priceFrw),
+                                  product.priceLabel,
                                   maxLines: 1,
                                   style: rambaText(
                                     size: 13.6 * s,
@@ -563,12 +597,79 @@ class ProductCard extends StatelessWidget {
                               ),
                             ),
                           ),
-                          AddToCartButton(product: product, scale: s),
+                          if (product.canBuy)
+                            AddToCartButton(product: product, scale: s)
+                          else
+                            OpenItemButton(product: product, scale: s),
                         ],
                       ),
                     ),
                   ),
                 ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// "Sandrine, Gasabo": who sells it and where, shown on cards of items that have no reviews.
+class SellerLine extends StatelessWidget {
+  const SellerLine({super.key, required this.product, required this.scale});
+
+  final Product product;
+  final double scale;
+
+  @override
+  Widget build(BuildContext context) {
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      alignment: Alignment.centerLeft,
+      child: Text(
+        '${product.sellerName} \u00B7 ${product.district}',
+        maxLines: 1,
+        style: rambaText(
+          size: 10.8 * scale,
+          color: RambaColors.mutedText,
+          weight: 400,
+        ),
+      ),
+    );
+  }
+}
+
+/// The round arrow on cards of items that cannot go in the cart (rent only or
+/// donations). It opens the item page.
+class OpenItemButton extends StatelessWidget {
+  const OpenItemButton({super.key, required this.product, required this.scale});
+
+  final Product product;
+  final double scale;
+
+  @override
+  Widget build(BuildContext context) {
+    final size = 32 * scale;
+    return ExcludeSemantics(
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => openProduct(context, product),
+        child: SizedBox(
+          width: 44,
+          height: 44,
+          child: Center(
+            child: Container(
+              width: size,
+              height: size,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                border: Border.all(color: RambaColors.brandGreen, width: 1.5),
+              ),
+              child: Icon(
+                Icons.arrow_forward_rounded,
+                size: size * 0.55,
+                color: RambaColors.brandGreen,
               ),
             ),
           ),

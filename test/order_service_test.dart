@@ -45,7 +45,6 @@ void main() {
       name: 'Faith Mico',
       phone: '788123456',
       address: 'Kimironko, KG 11 Ave',
-      method: 'momo',
     );
 
     expect(sent['paymentMethod'], 'momo');
@@ -117,7 +116,6 @@ void main() {
         name: 'Faith Mico',
         phone: '732123456',
         address: 'Kimironko',
-        method: 'momo',
       ),
       throwsA(
         isA<OrderException>().having(
@@ -158,5 +156,90 @@ void main() {
     await expectLater(service.listOrders(), throwsA(isA<ApiException>()));
     expect(session.signedIn, isFalse);
     expect(sessionExpired.value, before + 1);
+  });
+
+  const rented = '{"id":"RMB-90001","status":"paid","totalFrw":35000,'
+      '"paymentMethod":"momo","itemCount":1,"reason":null,"mode":"mock",'
+      '"createdAt":"2026-11-27T10:15:00.000Z",'
+      '"lines":[{"productId":"L-123456","name":"Oak table","quantity":1,'
+      '"unitPriceFrw":15000,"mode":"rent","rentDays":3,"depositFrw":20000,'
+      '"sellerName":"Sandrine","photo":"/uploads/a.png"}],'
+      '"customer":{"name":"Faith Mico","phone":"0788123456","address":"Kimironko"},'
+      '"shipments":[{"id":"RMB-90001-1","sellerName":"Sandrine","deliveryBy":"seller",'
+      '"status":"on_the_way","lineIndexes":[0],"rentEndsAt":null,"note":null,'
+      '"actions":["received"],'
+      '"history":[{"status":"awaiting_seller","at":"2026-11-27T10:16:00.000Z"},'
+      '{"status":"on_the_way","at":"2026-11-27T12:00:00.000Z"}]}]}';
+
+  test('createOrder sends rent days for a rental', () async {
+    late Map<String, dynamic> sent;
+    final service = _service(
+      MockClient((request) async {
+        sent = jsonDecode(request.body) as Map<String, dynamic>;
+        return http.Response(rented, 201);
+      }),
+    );
+    await service.createOrder(
+      items: const [OrderItem('L-123456', 1, rentDays: 3)],
+      name: 'Faith Mico',
+      phone: '788123456',
+      address: 'Kimironko',
+    );
+    expect(sent['items'], [
+      {'productId': 'L-123456', 'quantity': 1, 'rentDays': 3},
+    ]);
+  });
+
+  test('an order reads its rental, deposit and delivery steps', () async {
+    final service = _service(MockClient((_) async => http.Response(rented, 200)));
+    final order = await service.fetchOrder('RMB-90001');
+    final line = order.lines.single;
+    expect(line.isRent, isTrue);
+    expect(line.rentDays, 3);
+    expect(line.depositFrw, 20000);
+    expect(line.photo, endsWith('/uploads/a.png'));
+    expect(line.photo, startsWith('http'));
+    expect(order.depositFrw, 20000);
+
+    final shipment = order.shipments.single;
+    expect(shipment.state, ShipmentState.onTheWay);
+    expect(shipment.deliveryByRamba, isFalse);
+    expect(shipment.actions, ['received']);
+    expect(shipment.history.map((s) => s.state), [
+      ShipmentState.awaitingSeller,
+      ShipmentState.onTheWay,
+    ]);
+    expect(shipment.history.last.at, isNotNull);
+    expect(order.linesOf(shipment), [line]);
+  });
+
+  test('confirming receipt and claiming a donation use the right addresses',
+      () async {
+    final paths = <String>[];
+    final service = _service(
+      MockClient((request) async {
+        paths.add('${request.method} ${request.url.path}');
+        if (request.url.path.endsWith('/claim')) {
+          return http.Response(
+            rented.replaceAll('"momo"', '"donation"'),
+            201,
+          );
+        }
+        return http.Response('{"order":$rented}', 200);
+      }),
+    );
+    final updated =
+        await service.shipmentAction('RMB-90001', 'RMB-90001-1', 'received');
+    expect(updated.id, 'RMB-90001');
+    final claim = await service.claimDonation(
+      listingId: 'L-555555',
+      phone: '788123456',
+      address: 'GS Kicukiro',
+    );
+    expect(claim.isDonation, isTrue);
+    expect(paths, [
+      'POST /api/orders/RMB-90001/shipments/RMB-90001-1/received',
+      'POST /api/listings/L-555555/claim',
+    ]);
   });
 }

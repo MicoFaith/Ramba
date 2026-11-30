@@ -36,6 +36,9 @@ class ApiClient {
   final http.Client _client;
   final String _base;
 
+  /// The full web address for a path the server gave us, such as a photo.
+  String url(String path) => path.startsWith('http') ? path : '$_base$path';
+
   static const offline = ApiException(
     'We could not reach the server. Check your internet and try again.',
   );

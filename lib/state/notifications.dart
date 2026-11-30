@@ -1,66 +1,88 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../services/market_service.dart';
+import 'session.dart';
+
 /// One message in the notifications list.
 class AppNotification {
   AppNotification({
+    required this.id,
     required this.title,
     required this.body,
-    required this.when,
+    required this.at,
     required this.icon,
     this.unread = true,
   });
 
+  final String id;
   final String title;
   final String body;
-  final String when;
+  final DateTime at;
   final IconData icon;
   bool unread;
+
+  /// "Just now", "3 h ago", "Yesterday"...
+  String get when {
+    final gap = DateTime.now().difference(at);
+    if (gap.inMinutes < 2) return 'Just now';
+    if (gap.inHours < 1) return '${gap.inMinutes} min ago';
+    if (gap.inDays < 1) return '${gap.inHours} h ago';
+    if (gap.inDays == 1) return 'Yesterday';
+    if (gap.inDays < 7) return '${gap.inDays} days ago';
+    return '${at.day}/${at.month}/${at.year}';
+  }
 }
 
-/// The notifications for the signed-in person. Sample messages for now.
+/// Order updates for the signed-in person. They come from the server, so what
+/// you see here is what really happened to your orders and sales.
 class NotificationsController extends ChangeNotifier {
-  final List<AppNotification> items = [
-    AppNotification(
-      title: 'Welcome to Ramba',
-      body: 'Find furniture and equipment to reuse. Tap any card to see more.',
-      when: 'Just now',
-      icon: Icons.waving_hand_outlined,
-    ),
-    AppNotification(
-      title: 'New in Storage',
-      body: 'Ruhondo Bookshelf and Kivu Sideboard were just added.',
-      when: '2 h ago',
-      icon: Icons.fiber_new_rounded,
-    ),
-    AppNotification(
-      title: 'Save what you like',
-      body: 'Tap the heart on a product to find it again in Favorites.',
-      when: 'Yesterday',
-      icon: Icons.favorite_border_rounded,
-    ),
-  ];
+  List<AppNotification> items = [];
+  final Set<String> _seen = {};
+  bool _loading = false;
 
   int get unreadCount => items.where((n) => n.unread).length;
+
+  /// Asks the server for the latest updates. Quietly does nothing when signed
+  /// out or offline.
+  Future<void> load() async {
+    if (!session.signedIn || _loading) return;
+    _loading = true;
+    try {
+      final fetched = await marketService.fetchNotifications();
+      items = [
+        for (final n in fetched)
+          AppNotification(
+            id: n.id,
+            title: n.title,
+            body: n.body,
+            at: n.at,
+            icon: n.seller
+                ? Icons.storefront_outlined
+                : Icons.local_shipping_outlined,
+            unread: !_seen.contains(n.id),
+          ),
+      ];
+      notifyListeners();
+    } on Object {
+      // Offline: keep what is shown.
+    } finally {
+      _loading = false;
+    }
+  }
 
   void markAllRead() {
     if (unreadCount == 0) return;
     for (final n in items) {
       n.unread = false;
+      _seen.add(n.id);
     }
     notifyListeners();
   }
 
-  void add(AppNotification notification) {
-    items.insert(0, notification);
-    notifyListeners();
-  }
-
+  /// Clears everything, for example after logging out.
   void reset() {
-    // Back to the starting messages after logging out.
-    items.removeWhere((n) => n.icon == Icons.receipt_long_outlined);
-    for (final n in items) {
-      n.unread = true;
-    }
+    items = [];
+    _seen.clear();
     notifyListeners();
   }
 }

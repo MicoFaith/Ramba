@@ -637,14 +637,14 @@ class _CountBadge extends StatelessWidget {
   }
 }
 
-/// The bottom navigation bar: Home, Categories, Favorites and Cart.
+/// The bottom navigation bar: Home, Browse, Favorites, Cart and Account.
 class RambaBottomNav extends StatelessWidget {
   const RambaBottomNav({
     super.key,
     required this.scale,
     required this.currentIndex,
     required this.onTap,
-    this.badges = const [0, 0, 0, 0],
+    this.badges = const [0, 0, 0, 0, 0],
   });
 
   final double scale;
@@ -674,6 +674,11 @@ class RambaBottomNav extends StatelessWidget {
       label: 'Cart',
       icon: Icons.shopping_bag_outlined,
       activeIcon: Icons.shopping_bag_rounded,
+    ),
+    BottomNavItem(
+      label: 'Account',
+      icon: Icons.person_outline_rounded,
+      activeIcon: Icons.person_rounded,
     ),
   ];
 
@@ -760,7 +765,7 @@ class _NavButton extends StatelessWidget {
                       duration: duration,
                       curve: Curves.easeOutCubic,
                       padding: EdgeInsets.symmetric(
-                        horizontal: 16 * s,
+                        horizontal: 14 * s,
                         vertical: 3 * s,
                       ),
                       decoration: BoxDecoration(

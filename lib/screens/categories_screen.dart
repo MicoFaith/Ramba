@@ -8,7 +8,7 @@ import '../utils/layout.dart';
 import '../widgets/tab_header.dart';
 import 'search_results_screen.dart';
 
-/// The Categories tab: one large tile per category.
+/// The Categories tab: ways to shop (buy, rent, free) and one tile per category.
 class CategoriesScreen extends StatelessWidget {
   const CategoriesScreen({super.key});
 
@@ -25,6 +25,7 @@ class CategoriesScreen extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               TabHeader(title: 'Categories', scale: s),
+              _KindRow(scale: s, margin: margin),
               Expanded(
                 child: GridView.count(
                   physics: const BouncingScrollPhysics(),
@@ -47,6 +48,76 @@ class CategoriesScreen extends StatelessWidget {
   }
 }
 
+/// Three big shortcuts: items to buy, rent or get free.
+class _KindRow extends StatelessWidget {
+  const _KindRow({required this.scale, required this.margin});
+
+  final double scale;
+  final double margin;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = scale;
+    final tiles = <(String, IconData, ListingKind)>[
+      ('Buy', Icons.shopping_bag_outlined, ListingKind.sale),
+      ('Rent', Icons.event_available_outlined, ListingKind.rent),
+      ('Free', Icons.volunteer_activism_outlined, ListingKind.donate),
+    ];
+    return Padding(
+      padding: EdgeInsets.fromLTRB(margin, 0, margin, 12 * s),
+      child: Row(
+        children: [
+          for (var i = 0; i < tiles.length; i++) ...[
+            if (i > 0) SizedBox(width: 10 * s),
+            Expanded(
+              child: Semantics(
+                button: true,
+                label: 'Browse items to ${tiles[i].$1.toLowerCase()}',
+                excludeSemantics: true,
+                child: Material(
+                  color: RambaColors.brandGreen,
+                  borderRadius: BorderRadius.circular(16 * s),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(16 * s),
+                    onTap: () {
+                      HapticFeedback.selectionClick();
+                      Navigator.of(context).push(
+                        rambaRoute<void>(
+                          SearchResultsScreen(initialKind: tiles[i].$3),
+                        ),
+                      );
+                    },
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(minHeight: 64),
+                      child: Padding(
+                        padding: EdgeInsets.symmetric(vertical: 10 * s),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(tiles[i].$2, size: 22 * s, color: Colors.white),
+                            SizedBox(height: 4 * s),
+                            Text(
+                              tiles[i].$1,
+                              style: rambaText(
+                                size: 13 * s,
+                                color: Colors.white,
+                                weight: 700,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
 class _CategoryTile extends StatelessWidget {
   const _CategoryTile({required this.category, required this.scale});
 

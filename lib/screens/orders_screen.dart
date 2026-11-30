@@ -12,15 +12,7 @@ import '../widgets/ramba_button.dart';
 import '../widgets/shop_page.dart';
 import 'order_detail_screen.dart';
 
-/// Finds a product in the app's catalogue, or null if it is gone.
-Product? productById(String id) {
-  for (final product in catalog) {
-    if (product.id == id) return product;
-  }
-  return null;
-}
-
-/// How an order state is shown: a short label, a colour and an icon.
+/// How an order is shown: a short label, a colour and an icon.
 class OrderStatusStyle {
   const OrderStatusStyle(this.label, this.color, this.background, this.icon);
 
@@ -29,44 +21,120 @@ class OrderStatusStyle {
   final Color background;
   final IconData icon;
 
-  factory OrderStatusStyle.of(OrderState state) => switch (state) {
-        OrderState.paid => const OrderStatusStyle(
-            'Paid',
-            Color(0xFF1F652D),
-            Color(0xFFDCEBDD),
+  static const _green = Color(0xFF1F652D);
+  static const _greenBg = Color(0xFFDCEBDD);
+  static const _amber = Color(0xFF8A5A00);
+  static const _amberBg = Color(0xFFFBEBC8);
+  static const _red = Color(0xFFB02A1D);
+  static const _redBg = Color(0xFFF8DAD6);
+  static const _grey = Color(0xFF5A5A5A);
+  static const _greyBg = Color(0xFFE8E8E8);
+
+  /// The headline for a whole order: the payment first, then the delivery
+  /// that is furthest from done.
+  factory OrderStatusStyle.ofOrder(OrderResult order) {
+    switch (order.state) {
+      case OrderState.pendingPayment:
+        return const OrderStatusStyle(
+          'Waiting for payment',
+          _amber,
+          _amberBg,
+          Icons.hourglass_bottom_rounded,
+        );
+      case OrderState.paymentFailed:
+        return const OrderStatusStyle(
+          'Payment failed',
+          _red,
+          _redBg,
+          Icons.error_outline_rounded,
+        );
+      case OrderState.cancelled:
+        return const OrderStatusStyle(
+          'Cancelled',
+          _grey,
+          _greyBg,
+          Icons.cancel_outlined,
+        );
+      case OrderState.paid:
+      case OrderState.confirmed:
+        final active = [
+          for (final s in order.shipments)
+            if (s.state != ShipmentState.cancelled) s.state,
+        ]..sort((a, b) => a.index.compareTo(b.index));
+        if (active.isEmpty) {
+          return OrderStatusStyle(
+            order.isDonation ? 'Claimed' : 'Paid',
+            _green,
+            _greenBg,
             Icons.check_circle_outline_rounded,
-          ),
-        OrderState.confirmed => const OrderStatusStyle(
-            'Pay on handover',
-            Color(0xFF1F652D),
-            Color(0xFFDCEBDD),
-            Icons.handshake_outlined,
-          ),
-        OrderState.pendingPayment => const OrderStatusStyle(
+          );
+        }
+        return OrderStatusStyle.ofShipment(active.first);
+    }
+  }
+
+  /// One delivery.
+  factory OrderStatusStyle.ofShipment(ShipmentState state) => switch (state) {
+        ShipmentState.awaitingPayment => const OrderStatusStyle(
             'Waiting for payment',
-            Color(0xFF8A5A00),
-            Color(0xFFFBEBC8),
+            _amber,
+            _amberBg,
             Icons.hourglass_bottom_rounded,
           ),
-        OrderState.paymentFailed => const OrderStatusStyle(
-            'Payment failed',
-            Color(0xFFB02A1D),
-            Color(0xFFF8DAD6),
-            Icons.error_outline_rounded,
+        ShipmentState.awaitingSeller => const OrderStatusStyle(
+            'Waiting for seller',
+            _amber,
+            _amberBg,
+            Icons.storefront_outlined,
+          ),
+        ShipmentState.preparing => const OrderStatusStyle(
+            'Being prepared',
+            _green,
+            _greenBg,
+            Icons.inventory_2_outlined,
+          ),
+        ShipmentState.rambaArranging => const OrderStatusStyle(
+            'Ramba is arranging delivery',
+            _green,
+            _greenBg,
+            Icons.local_shipping_outlined,
+          ),
+        ShipmentState.onTheWay => const OrderStatusStyle(
+            'On the way',
+            _green,
+            _greenBg,
+            Icons.local_shipping_outlined,
+          ),
+        ShipmentState.withRenter => const OrderStatusStyle(
+            'Rented',
+            _green,
+            _greenBg,
+            Icons.event_available_outlined,
+          ),
+        ShipmentState.completed => const OrderStatusStyle(
+            'Completed',
+            _green,
+            _greenBg,
+            Icons.check_circle_outline_rounded,
+          ),
+        ShipmentState.cancelled => const OrderStatusStyle(
+            'Cancelled',
+            _grey,
+            _greyBg,
+            Icons.cancel_outlined,
           ),
       };
 }
 
 /// The small coloured pill with the order state.
 class OrderStatusChip extends StatelessWidget {
-  const OrderStatusChip({super.key, required this.state, required this.scale});
+  const OrderStatusChip({super.key, required this.style, required this.scale});
 
-  final OrderState state;
+  final OrderStatusStyle style;
   final double scale;
 
   @override
   Widget build(BuildContext context) {
-    final style = OrderStatusStyle.of(state);
     final s = scale;
     return Container(
       padding: EdgeInsets.symmetric(horizontal: 9 * s, vertical: 4 * s),
@@ -82,31 +150,45 @@ class OrderStatusChip extends StatelessWidget {
   }
 }
 
-/// A square product photo with rounded corners.
+/// A square photo with rounded corners. Uses the item's photo when it is still
+/// listed, or the photo saved with the order.
 class OrderThumb extends StatelessWidget {
-  const OrderThumb({super.key, required this.productId, required this.size});
+  const OrderThumb({
+    super.key,
+    required this.productId,
+    required this.size,
+    this.photo,
+  });
 
   final String productId;
   final double size;
+  final String? photo;
 
   @override
   Widget build(BuildContext context) {
     final product = productById(productId);
+    final Widget fallback = ColoredBox(
+      color: RambaColors.greenTint,
+      child: Icon(
+        Icons.chair_alt_outlined,
+        size: size * 0.45,
+        color: RambaColors.greenText,
+      ),
+    );
     return ClipRRect(
       borderRadius: BorderRadius.circular(12),
       child: SizedBox(
         width: size,
         height: size,
-        child: product == null
-            ? ColoredBox(
-                color: RambaColors.greenTint,
-                child: Icon(
-                  Icons.chair_alt_outlined,
-                  size: size * 0.45,
-                  color: RambaColors.greenText,
-                ),
-              )
-            : ProductImage(product: product, scale: size / 120),
+        child: product != null
+            ? ProductImage(product: product, scale: size / 120)
+            : photo != null
+                ? Image.network(
+                    photo!,
+                    fit: BoxFit.cover,
+                    errorBuilder: (context, error, stack) => fallback,
+                  )
+                : fallback,
       ),
     );
   }
@@ -228,7 +310,7 @@ class _OrderCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final status = OrderStatusStyle.of(order.state);
+    final status = OrderStatusStyle.ofOrder(order);
     final date = order.createdAt == null ? '' : formatDate(order.createdAt!);
     final items = order.itemCount == 1 ? '1 item' : '${order.itemCount} items';
     const maxThumbs = 4;
@@ -263,7 +345,7 @@ class _OrderCard extends StatelessWidget {
                         ),
                       ),
                     ),
-                    OrderStatusChip(state: order.state, scale: s),
+                    OrderStatusChip(style: status, scale: s),
                   ],
                 ),
                 SizedBox(height: 2 * s),
@@ -279,7 +361,11 @@ class _OrderCard extends StatelessWidget {
                 Row(
                   children: [
                     for (final line in shown) ...[
-                      OrderThumb(productId: line.productId, size: 46 * s),
+                      OrderThumb(
+                        productId: line.productId,
+                        photo: line.photo,
+                        size: 46 * s,
+                      ),
                       SizedBox(width: 6 * s),
                     ],
                     if (extra > 0)

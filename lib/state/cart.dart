@@ -21,7 +21,8 @@ class CartController extends ChangeNotifier {
   /// Cart lines in the order the products were added.
   List<CartLine> get lines => [
         for (final entry in _quantities.entries)
-          CartLine(catalog.firstWhere((p) => p.id == entry.key), entry.value),
+          if (productById(entry.key) case final product?)
+            CartLine(product, entry.value),
       ];
 
   bool get isEmpty => _quantities.isEmpty;

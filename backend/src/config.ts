@@ -22,6 +22,17 @@ export const config = {
   mode,
   otpMode,
   publicBaseUrl: process.env.PUBLIC_BASE_URL?.replace(/\/$/, ''),
+  market: {
+    /** Ramba keeps this share of every sale and rental fee once the customer has the item. */
+    feePercent: Number(process.env.PLATFORM_FEE_PERCENT ?? 5),
+    /** If the customer never confirms, a delivery counts as received after this many days. */
+    autoCompleteDays: Number(process.env.AUTO_COMPLETE_DAYS ?? 7),
+    maxRentDays: 60,
+    /** Lets Ramba's team use /api/admin/* (verify organisations, mark deliveries and payouts). */
+    adminKey: process.env.ADMIN_KEY ?? '',
+    /** In test modes organisations are approved straight away so the flow can be tried. */
+    autoVerifyOrgs: (process.env.AUTO_VERIFY_ORGS ?? (mode === 'production' ? 'false' : 'true')) === 'true',
+  },
   smtp: {
     host: process.env.SMTP_HOST ?? '',
     port: Number(process.env.SMTP_PORT ?? 587),

@@ -7,6 +7,8 @@ import '../data/products.dart';
 import '../data/video_library.dart';
 import '../navigation/ramba_route.dart';
 import '../state/app_nav.dart';
+import '../state/listings.dart';
+import '../state/recent.dart';
 import '../theme/ramba_theme.dart';
 import '../utils/format.dart';
 import '../utils/layout.dart';
@@ -17,8 +19,9 @@ import '../widgets/product_widgets.dart';
 import '../widgets/ramba_logo.dart';
 import '../widgets/sheets.dart';
 import 'notifications_screen.dart';
-import 'profile_screen.dart';
+import 'orders_screen.dart';
 import 'search_results_screen.dart';
+import 'sell_screen.dart';
 
 /// The first screen after signing in: search, a showcase of new products,
 /// and every category laid out as rows of cards that scroll down the page.
@@ -35,6 +38,7 @@ class _HomeScreenState extends State<HomeScreen> {
   void _openResults({
     String query = '',
     ProductCategory? category,
+    ListingKind? kind,
     bool search = false,
   }) {
     Navigator.of(context).push(
@@ -42,6 +46,7 @@ class _HomeScreenState extends State<HomeScreen> {
         SearchResultsScreen(
           initialQuery: query,
           initialCategory: category,
+          initialKind: kind,
           startEditing: search,
         ),
       ),
@@ -56,6 +61,14 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // Listings arrive from the server after the screen is first shown.
+    return ListenableBuilder(
+      listenable: Listenable.merge([listings, recentlyViewed]),
+      builder: (context, _) => _buildPage(context),
+    );
+  }
+
+  Widget _buildPage(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
         final width = constraints.maxWidth;
@@ -65,11 +78,22 @@ class _HomeScreenState extends State<HomeScreen> {
 
         final showcase = catalog
             .where((p) =>
-                p.imageAsset != null || VideoLibrary.pathFor(p.id) != null)
+                p.imageAsset != null ||
+                p.photos.isNotEmpty ||
+                VideoLibrary.pathFor(p.id) != null)
             .take(5)
             .toList();
-        final topRated = [...catalog]
+        final recent = [
+          for (final id in recentlyViewed.ids) ?productById(id),
+        ];
+        final budget = catalog
+            .where((p) => p.canBuy && p.priceFrw <= 50000)
+            .toList()
+          ..sort((a, b) => a.priceFrw.compareTo(b.priceFrw));
+        final topRated = catalog.where((p) => p.reviews > 0).toList()
           ..sort((a, b) => b.rating.compareTo(a.rating));
+        final forRent = catalog.where((p) => p.canRent).toList();
+        final donations = catalog.where((p) => p.isDonation).toList();
 
         return SafeArea(
           bottom: false,
@@ -99,9 +123,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     onNotifications: () => Navigator.of(context).push(
                       rambaRoute<void>(const NotificationsScreen()),
                     ),
-                    onProfile: () => Navigator.of(context).push(
-                      rambaRoute<void>(const ProfileScreen()),
-                    ),
+                    onProfile: () => AppTabs.current.value = AppTabs.account,
                   ),
                 ),
               ),
@@ -119,32 +141,90 @@ class _HomeScreenState extends State<HomeScreen> {
               if (category == null) ...[
                 SliverToBoxAdapter(
                   child: Padding(
-                    padding: EdgeInsets.only(top: 10 * s),
-                    child: FadeUp(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          SectionHeader(
-                            scale: s,
-                            title: 'New this week',
-                            subtitle: 'Fresh pieces, ready to take home',
-                          ),
-                          SizedBox(height: 8 * s),
-                          HeroCarousel(products: showcase, scale: s),
-                        ],
-                      ),
+                    padding: EdgeInsets.only(top: 6 * s),
+                    child: _QuickLinks(
+                      scale: s,
+                      edge: margin,
+                      onKind: (kind) => _openResults(kind: kind),
                     ),
                   ),
                 ),
-                _section(
-                  s: s,
-                  width: width,
-                  title: 'Top rated',
-                  subtitle: 'Loved by buyers across Rwanda',
-                  icon: Icons.star_rounded,
-                  products: topRated.take(6).toList(),
+                if (showcase.isNotEmpty)
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: EdgeInsets.only(top: 10 * s),
+                      child: FadeUp(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            SectionHeader(
+                              scale: s,
+                              title: 'Featured',
+                              subtitle: 'Handpicked from Ramba',
+                            ),
+                            SizedBox(height: 8 * s),
+                            HeroCarousel(products: showcase, scale: s),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: EdgeInsets.fromLTRB(margin, 18 * s, margin, 0),
+                    child: _SellBanner(scale: s),
+                  ),
                 ),
+                if (recent.isNotEmpty)
+                  _section(
+                    s: s,
+                    width: width,
+                    title: 'Recently viewed',
+                    subtitle: 'Pick up where you left off',
+                    icon: Icons.history_rounded,
+                    products: recent,
+                  ),
+                if (budget.isNotEmpty)
+                  _section(
+                    s: s,
+                    width: width,
+                    title: 'Under FRW 50,000',
+                    subtitle: 'Good finds that are easy on the pocket',
+                    icon: Icons.savings_outlined,
+                    products: budget.take(8).toList(),
+                    onSeeAll: () => _openResults(kind: ListingKind.sale),
+                  ),
+                if (forRent.isNotEmpty)
+                  _section(
+                    s: s,
+                    width: width,
+                    title: 'Rent it',
+                    subtitle: 'Pay by the day, get your deposit back',
+                    icon: Icons.event_available_outlined,
+                    products: forRent.take(8).toList(),
+                    onSeeAll: () => _openResults(kind: ListingKind.rent),
+                  ),
+                if (donations.isNotEmpty)
+                  _section(
+                    s: s,
+                    width: width,
+                    title: 'Free for organisations',
+                    subtitle: 'Donated items for schools, churches and charities',
+                    icon: Icons.volunteer_activism_outlined,
+                    products: donations.take(8).toList(),
+                    onSeeAll: () => _openResults(kind: ListingKind.donate),
+                  ),
+                if (topRated.isNotEmpty)
+                  _section(
+                    s: s,
+                    width: width,
+                    title: 'Top rated',
+                    subtitle: 'Loved by buyers across Rwanda',
+                    icon: Icons.star_rounded,
+                    products: topRated.take(6).toList(),
+                  ),
                 for (final c in ProductCategory.values)
+                  if (_count(c) > 0)
                   _section(
                     s: s,
                     width: width,
@@ -227,6 +307,173 @@ class _HomeScreenState extends State<HomeScreen> {
               SizedBox(height: 4 * s),
               ProductRow(products: products, scale: s, width: width),
             ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Round shortcuts at the top of the home screen: the ways to shop, plus
+/// your orders and selling.
+class _QuickLinks extends StatelessWidget {
+  const _QuickLinks({
+    required this.scale,
+    required this.edge,
+    required this.onKind,
+  });
+
+  final double scale;
+  final double edge;
+  final void Function(ListingKind kind) onKind;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = scale;
+    void go(Widget screen) =>
+        Navigator.of(context).push(rambaRoute<void>(screen));
+    final links = <(String, IconData, VoidCallback)>[
+      ('Buy', Icons.shopping_bag_outlined, () => onKind(ListingKind.sale)),
+      ('Rent', Icons.event_available_outlined, () => onKind(ListingKind.rent)),
+      ('Free', Icons.volunteer_activism_outlined, () => onKind(ListingKind.donate)),
+      ('Orders', Icons.receipt_long_outlined, () => go(const OrdersScreen())),
+      ('Sell', Icons.sell_outlined, () => go(const SellScreen())),
+    ];
+    return Padding(
+      padding: EdgeInsets.symmetric(horizontal: edge - 4 * s),
+      child: Row(
+        children: [
+          for (final (label, icon, onTap) in links)
+            Expanded(
+              child: Semantics(
+                button: true,
+                label: label,
+                excludeSemantics: true,
+                onTap: onTap,
+                child: InkResponse(
+                  onTap: onTap,
+                  radius: 38,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(minHeight: 72),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(
+                          width: 50 * s,
+                          height: 50 * s,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: glassColor(0.9),
+                            border: Border.all(color: Colors.white),
+                            boxShadow: const [
+                              BoxShadow(
+                                color: Color(0x14000000),
+                                blurRadius: 10,
+                                offset: Offset(0, 4),
+                              ),
+                            ],
+                          ),
+                          child: Icon(
+                            icon,
+                            size: 23 * s,
+                            color: RambaColors.greenText,
+                          ),
+                        ),
+                        SizedBox(height: 5 * s),
+                        Text(
+                          label,
+                          style: rambaText(
+                            size: 11.6 * s,
+                            color: RambaColors.strongText,
+                            weight: 600,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+/// Invites people to post their own items to sell, rent or give away.
+class _SellBanner extends StatelessWidget {
+  const _SellBanner({required this.scale});
+
+  final double scale;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = scale;
+    return Semantics(
+      button: true,
+      label: 'Sell, rent or give away something. Open Sell on Ramba.',
+      excludeSemantics: true,
+      onTap: () => Navigator.of(context).push(rambaRoute<void>(const SellScreen())),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(22),
+          onTap: () =>
+              Navigator.of(context).push(rambaRoute<void>(const SellScreen())),
+          child: Ink(
+            padding: EdgeInsets.all(16 * s),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(22),
+              gradient: const LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [Color(0xFF3E9A5A), Color(0xFF1F6B36)],
+              ),
+            ),
+            child: Row(
+              children: [
+                Container(
+                  width: 46 * s,
+                  height: 46 * s,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: Colors.white.withValues(alpha: 0.2),
+                  ),
+                  child: Icon(Icons.sell_outlined, size: 24 * s, color: Colors.white),
+                ),
+                SizedBox(width: 14 * s),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Got something to pass on?',
+                        style: rambaText(
+                          size: 15 * s,
+                          color: Colors.white,
+                          weight: 700,
+                        ),
+                      ),
+                      SizedBox(height: 2 * s),
+                      Text(
+                        'Sell it, rent it out or give it to an organisation. '
+                        'Ramba handles payment and delivery.',
+                        style: rambaText(
+                          size: 12 * s,
+                          color: Colors.white.withValues(alpha: 0.9),
+                          weight: 400,
+                          height: 1.35,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Icon(
+                  Icons.chevron_right_rounded,
+                  size: 24 * s,
+                  color: Colors.white,
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -430,7 +677,7 @@ class _HeroCard extends StatelessWidget {
     return Semantics(
       button: true,
       label:
-          '${product.name}, ${formatFrw(product.priceFrw)}. Tap to see the product',
+          '${product.name}, ${product.priceLabel}. Tap to see the product',
       excludeSemantics: true,
       onTap: () => openProduct(context, product),
       child: DecoratedBox(
@@ -503,7 +750,7 @@ class _HeroCard extends StatelessWidget {
                               ),
                               SizedBox(height: 2 * s),
                               Text(
-                                formatFrw(product.priceFrw),
+                                product.priceLabel,
                                 style: rambaText(
                                   size: 14 * s,
                                   color: Colors.white,

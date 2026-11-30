@@ -106,6 +106,50 @@ npm run otp:test -- 0788123456
 If only one provider is set up, people who use the other kind of address are told
 to use the one that works. In `MOMO_MODE=production` the server will not start
 with `OTP_MODE=dev`.
+## Buying, renting and donating
+
+Anyone signed in can post an item for **one** purpose: **sale**, **rent** or **donation**.
+Only a registered, verified **organisation** can claim a donation. Buyers and sellers
+never talk directly: Ramba sits in the middle, like Amazon.
+
+Prices must be realistic: the app shows the usual price for the category and condition
+(`GET /api/pricing-guide`), and the server refuses prices far above it. The rules are in
+`src/pricing.ts`. **How the money works, and what it takes to pay sellers for real, is
+explained in [PAYMENTS.md](PAYMENTS.md).**
+
+1. **Seller posts** a listing with photos, a price (sale) or a daily price + deposit
+   (rent), the district (public), a pickup address (private) and who delivers: Ramba or the seller.
+2. **Buyer pays Ramba** by MoMo. Stock is reserved right away. A rental also takes a
+   refundable deposit.
+3. **Seller accepts or declines.** A decline refunds the buyer in full.
+4. **Delivery.** Ramba delivery: you (admin) arrange it and mark it on the way. Seller
+   delivery: the seller marks it dispatched and sees the buyer's address (only after accepting).
+5. **Buyer taps "I received it"** (or it completes by itself after `AUTO_COMPLETE_DAYS`).
+   Ramba keeps `PLATFORM_FEE_PERCENT` of the price and the rest goes to the seller.
+6. **Rentals:** the seller marks the item returned, then the deposit goes back to the renter.
+7. **Donations** are free: a verified organisation claims one, then the same delivery steps apply.
+
+Money moves through "transfers" in `data/transfers.json` (`seller_payout`, `refund`).
+In `mock` mode they are marked paid instantly. In sandbox/production they stay
+`pending` because paying people out needs the **MTN Disbursement** product. Until that is
+set up, send the money by hand and mark it done.
+
+Admin calls (header `x-admin-key: <ADMIN_KEY>`; disabled if `ADMIN_KEY` is empty):
+
+| Endpoint | What it does |
+| --- | --- |
+| `GET /api/admin/overview` | orders, pending transfers, organisations waiting for approval |
+| `POST /api/admin/orgs/:userId/verify` | approve an organisation so it can claim donations |
+| `POST /api/admin/orders/:orderId/shipments/:shipmentId/:action` | e.g. `dispatch` for Ramba deliveries |
+| `POST /api/admin/transfers/:id/paid` | mark a payout or refund as sent |
+| `POST /api/admin/listings/:id/remove` | take down a listing |
+
+Seller and listing endpoints (all need the login key): `GET /api/listings`,
+`GET /api/listings/mine`, `POST /api/listings`, `POST /api/listings/:id/remove`,
+`POST /api/listings/:id/claim`, `POST /api/uploads` (photos, base64, checked by file
+signature and saved in `data/uploads`), `GET /api/sales`, `GET /api/earnings`,
+`POST /api/org/register`, `POST /api/me/payout`.
+
 ## How a payment works
 
 1. The app sends product ids and quantities. The server prices them itself.
@@ -115,6 +159,9 @@ with `OTP_MODE=dev`.
 
 ## Before real customers
 
+* Set up MTN **Disbursement** so seller payouts and refunds are sent automatically.
+* Set a strong `ADMIN_KEY` and keep `AUTO_VERIFY_ORGS=false` so you approve organisations.
+* Photos are saved on the server's disk. Move them to cloud storage when you host.
 * Orders, accounts and logins are stored in JSON files in `data/`. Move to a database (for example Postgres).
 * Connect an SMS or email provider for sign-in codes (see above).
 * Prices live in `src/catalog.ts` and must match the app. Move them into the database.

@@ -30,7 +30,7 @@ export class EmailOtpSender implements OtpSender {
 
   async send(message: Message): Promise<void> {
     const { to, code, purpose } = message;
-    await this.transport.sendMail({
+    const info = await this.transport.sendMail({
       from: config.smtp.from,
       to: to.value,
       subject: `Your Ramba code: ${code}`,
@@ -44,6 +44,9 @@ export class EmailOtpSender implements OtpSender {
         `<p style="color:#999;font-size:12px">If you did not ask for this, you can ignore this email.</p>` +
         `</div>`,
     });
+    if (!info.accepted.includes(to.value)) {
+      throw new Error(`The email server did not accept ${to.value}: ${info.response}`);
+    }
   }
 }
 

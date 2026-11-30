@@ -22,7 +22,11 @@ class OrderSuccessScreen extends StatelessWidget {
     required this.itemCount,
     required this.method,
     this.testMode = false,
+    this.renting = false,
   });
+
+  /// True for a rental, which also holds a refundable deposit.
+  final bool renting;
 
   final String orderId;
   final int total;
@@ -72,7 +76,9 @@ class OrderSuccessScreen extends StatelessWidget {
                           ),
                           SizedBox(height: 8 * s),
                           Text(
-                            'Thank you! We will call you to confirm delivery.',
+                            renting
+                                ? 'Thank you! The owner has been told. Ramba holds your payment and returns the deposit when the item is back.'
+                                : 'Thank you! The seller has been told. Ramba holds your payment until you confirm you received your order.',
                             textAlign: TextAlign.center,
                             style: rambaText(
                               size: 14 * s,

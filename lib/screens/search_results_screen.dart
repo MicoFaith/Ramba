@@ -9,6 +9,7 @@ import '../widgets/auth_widgets.dart' show AuthMetrics, AuthPrimaryButton;
 import '../widgets/home_widgets.dart' show glassColor;
 import '../widgets/liquid_background.dart';
 import '../widgets/product_grid.dart';
+import '../widgets/ramba_field.dart' show ChoiceChips;
 import '../widgets/sheets.dart';
 
 /// Search results: a search box, how many products matched, a sort control
@@ -18,11 +19,15 @@ class SearchResultsScreen extends StatefulWidget {
     super.key,
     this.initialQuery = '',
     this.initialCategory,
+    this.initialKind,
     this.startEditing = false,
   });
 
   final String initialQuery;
   final ProductCategory? initialCategory;
+
+  /// Show only items to buy, rent or get free.
+  final ListingKind? initialKind;
 
   /// Opens with the keyboard up, ready for typing.
   final bool startEditing;
@@ -38,6 +43,10 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
 
   late String _query = widget.initialQuery.trim();
   late ProductCategory? _category = widget.initialCategory;
+  late ListingKind? _kind = widget.initialKind;
+
+  /// Only for items to buy: the most the person wants to pay (null = any).
+  int? _maxPrice;
   SortOption _sort = SortOption.relevance;
   late bool _editing = widget.startEditing;
 
@@ -92,6 +101,12 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
 
     final matches = catalog.where((p) {
       if (_category != null && p.category != _category) return false;
+      if (_kind != null && p.kind != _kind) return false;
+      if (_kind == ListingKind.sale &&
+          _maxPrice != null &&
+          p.priceFrw > _maxPrice!) {
+        return false;
+      }
       final hay =
           '${p.name} ${p.type} ${p.category.label}'.toLowerCase();
       return tokens.every(hay.contains);
@@ -106,9 +121,9 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
           return byRank != 0 ? byRank : order[a.id]!.compareTo(order[b.id]!);
         });
       case SortOption.priceLow:
-        matches.sort((a, b) => a.priceFrw.compareTo(b.priceFrw));
+        matches.sort((a, b) => a.sortPrice.compareTo(b.sortPrice));
       case SortOption.priceHigh:
-        matches.sort((a, b) => b.priceFrw.compareTo(a.priceFrw));
+        matches.sort((a, b) => b.sortPrice.compareTo(a.sortPrice));
       case SortOption.rating:
         matches.sort((a, b) => b.rating.compareTo(a.rating));
     }
@@ -117,8 +132,14 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
 
   String get _summary {
     if (_query.isNotEmpty) return 'search results for "$_query"';
-    if (_category != null) return '${_category!.label} furniture';
-    return 'All furniture';
+    final what = switch (_kind) {
+      ListingKind.sale => 'Items to buy',
+      ListingKind.rent => 'Items to rent',
+      ListingKind.donate => 'Free items',
+      null => 'All furniture',
+    };
+    if (_category != null) return '${_category!.label} \u00B7 $what';
+    return what;
   }
 
   Future<void> _openFilter() async {
@@ -140,6 +161,8 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
     setState(() {
       _query = '';
       _category = null;
+      _kind = null;
+      _maxPrice = null;
     });
   }
 
@@ -201,6 +224,55 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
                         keyboardDismissBehavior:
                             ScrollViewKeyboardDismissBehavior.onDrag,
                         slivers: [
+                          SliverToBoxAdapter(
+                            child: Padding(
+                              padding: EdgeInsets.fromLTRB(
+                                margin,
+                                10 * s,
+                                margin,
+                                0,
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  ChoiceChips<String>(
+                                    options: const [
+                                      ('all', 'All'),
+                                      ('sale', 'Buy'),
+                                      ('rent', 'Rent'),
+                                      ('donate', 'Free'),
+                                    ],
+                                    selected: _kind?.name ?? 'all',
+                                    onChanged: (value) => setState(() {
+                                      _kind = value == 'all'
+                                          ? null
+                                          : ListingKind.values.byName(value);
+                                      if (_kind != ListingKind.sale) {
+                                        _maxPrice = null;
+                                      }
+                                    }),
+                                    scale: s,
+                                  ),
+                                  if (_kind == ListingKind.sale) ...[
+                                    SizedBox(height: 8 * s),
+                                    ChoiceChips<int>(
+                                      options: const [
+                                        (0, 'Any price'),
+                                        (50000, 'Under 50,000'),
+                                        (100000, 'Under 100,000'),
+                                        (200000, 'Under 200,000'),
+                                      ],
+                                      selected: _maxPrice ?? 0,
+                                      onChanged: (value) => setState(
+                                        () => _maxPrice = value == 0 ? null : value,
+                                      ),
+                                      scale: s,
+                                    ),
+                                  ],
+                                ],
+                              ),
+                            ),
+                          ),
                           SliverToBoxAdapter(
                             child: Padding(
                               padding: EdgeInsets.fromLTRB(
@@ -741,7 +813,7 @@ class _InfoBanner extends StatelessWidget {
             SizedBox(width: 10 * s),
             Expanded(
               child: Text(
-                'Prices include taxes. Delivery available nationwide.',
+                'Ramba holds your payment until you receive the item.',
                 style: rambaText(
                   size: 10.6 * s,
                   color: const Color(0xFF2E3A2F),

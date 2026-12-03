@@ -17,6 +17,7 @@ import '../widgets/product_media.dart';
 import '../widgets/product_widgets.dart';
 import '../widgets/ramba_button.dart';
 import '../widgets/shop_page.dart';
+import '../widgets/storefront.dart';
 import 'checkout_screen.dart';
 import 'claim_screen.dart';
 
@@ -202,10 +203,17 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                                   0,
                                 ),
                                 decoration: BoxDecoration(
-                                  color: const Color(0xF2F6F8F4),
+                                  color: RambaColors.cardFill,
                                   borderRadius: BorderRadius.vertical(
-                                    top: Radius.circular(28 * s),
+                                    top: Radius.circular(RambaSpace.radiusXl),
                                   ),
+                                  boxShadow: const [
+                                    BoxShadow(
+                                      color: Color(0x14000000),
+                                      blurRadius: 20,
+                                      offset: Offset(0, -4),
+                                    ),
+                                  ],
                                 ),
                                 child: _details(s, total),
                               ),
@@ -213,7 +221,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                             Transform.translate(
                               offset: Offset(0, -26 * s),
                               child: Container(
-                                color: const Color(0xF2F6F8F4),
+                                color: RambaColors.cardFill,
                                 padding: EdgeInsets.only(bottom: 20 * s),
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -297,44 +305,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
           RatingLine(product: product, scale: s * 1.15),
         ],
         SizedBox(height: 14 * s),
-        if (product.isDonation) ...[
-          Text(
-            'Free',
-            style: rambaText(
-              size: 26 * s,
-              color: RambaColors.greenText,
-              weight: 800,
-              letterSpacing: -0.4,
-            ),
-          ),
-          Text(
-            'A donation for registered organisations',
-            style: rambaText(
-              size: 12.6 * s,
-              color: RambaColors.mutedText,
-              weight: 500,
-            ),
-          ),
-        ] else ...[
-          Text(
-            product.priceLabel,
-            style: rambaText(
-              size: 26 * s,
-              color: RambaColors.greenText,
-              weight: 800,
-              letterSpacing: -0.4,
-            ),
-          ),
-          if (product.canRent)
-            Text(
-              '+ ${formatFrw(product.depositFrw)} deposit, returned when you bring it back',
-              style: rambaText(
-                size: 12.6 * s,
-                color: RambaColors.mutedText,
-                weight: 500,
-              ),
-            ),
-        ],
+        PriceBlock(product: product, scale: s),
         SizedBox(height: 14 * s),
         Text(
           product.description,
@@ -815,7 +786,8 @@ class _Pill extends StatelessWidget {
       padding: EdgeInsets.symmetric(horizontal: 10 * scale, vertical: 4 * scale),
       decoration: BoxDecoration(
         color: RambaColors.greenTint,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: RambaColors.greenTintBorder),
       ),
       child: Text(
         text,

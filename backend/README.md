@@ -15,6 +15,10 @@ The server listens on http://localhost:4000. In **mock** mode a payment is
 "approved" about 8 seconds after it starts. A phone number ending in `0`
 is declined, so you can see the failure screen too. No money moves.
 
+Also in **mock** mode, Ramba-stock orders (and peer sales accepted with
+Ramba delivery) skip the admin dispatch queue and go straight to
+**on the way**, so a judge can tap **I received it** in one sitting.
+
 Run the app against it:
 
 ```

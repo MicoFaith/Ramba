@@ -174,12 +174,12 @@ describe('marketplace: selling, renting, donating', () => {
     await step(placed.id, shipment.id, 'accept', seller);
 
     const sale = (await api(base, 'GET', '/api/sales', undefined, seller)).body.sales.find((s: any) => s.orderId === placed.id);
-    assert.equal(sale.status, 'ramba_arranging');
+    // Mock mode skips the admin dispatch queue after the seller accepts.
+    assert.equal(sale.status, 'on_the_way');
     assert.equal(sale.buyer, null);
     assert.deepEqual(sale.actions, []);
     assert.equal((await step(placed.id, shipment.id, 'dispatch', seller)).status, 409);
 
-    assert.equal((await admin(base, 'POST', `/api/admin/orders/${placed.id}/shipments/${shipment.id}/dispatch`)).status, 200);
     assert.equal((await step(placed.id, shipment.id, 'received', buyer)).status, 200);
     assert.equal((await transfers()).find((t) => t.orderId === placed.id)?.netFrw, 95000);
   });

@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
@@ -22,6 +23,10 @@ class PostItemScreen extends StatefulWidget {
 
   /// Replaced in tests, so no photo library is needed.
   final Future<Uint8List?> Function()? pickPhoto;
+
+  /// Set in widget tests so tapping "Add photo" does not open the gallery.
+  @visibleForTesting
+  static Future<Uint8List?> Function()? testPickPhoto;
 
   @override
   State<PostItemScreen> createState() => _PostItemScreenState();
@@ -196,7 +201,9 @@ class _PostItemScreenState extends State<PostItemScreen> {
     if (_photos.length >= 4) return;
     Uint8List? bytes;
     try {
-      bytes = await (widget.pickPhoto?.call() ?? _pickFromLibrary());
+      bytes = await (widget.pickPhoto?.call() ??
+          PostItemScreen.testPickPhoto?.call() ??
+          _pickFromLibrary());
     } on Object {
       if (mounted) setState(() => _error = 'We could not open your photos.');
       return;
@@ -246,6 +253,15 @@ class _PostItemScreenState extends State<PostItemScreen> {
       setState(() => _error = 'Wait for your photos to finish uploading.');
       return;
     }
+    final readyPhotos = [
+      for (final p in _photos)
+        if (p.path != null) p.path!,
+    ];
+    if (readyPhotos.isEmpty) {
+      HapticFeedback.mediumImpact();
+      setState(() => _error = 'Add at least one photo so buyers can see the item.');
+      return;
+    }
     setState(() => _posting = true);
     try {
       await marketService.createListing(
@@ -262,10 +278,7 @@ class _PostItemScreenState extends State<PostItemScreen> {
           rentPerDayFrw: _renting ? _amount(_rent) : 0,
           depositFrw: 0, // Ramba sets the deposit
           quantity: _quantity,
-          photos: [
-            for (final p in _photos)
-              if (p.path != null) p.path!,
-          ],
+          photos: readyPhotos,
           payoutPhone: _needsPayout ? _payout.text.trim() : null,
         ),
       );
@@ -335,7 +348,7 @@ class _PostItemScreenState extends State<PostItemScreen> {
             s,
           ),
           SizedBox(height: 18 * s),
-          _Label('Photos (up to 4)', s),
+          _Label('Photos (at least 1, up to 4)', s),
           SizedBox(
             height: 84 * s,
             child: ListView(
@@ -352,6 +365,18 @@ class _PostItemScreenState extends State<PostItemScreen> {
               ],
             ),
           ),
+          if (_submitted &&
+              _photos.where((p) => p.path != null).isEmpty) ...[
+            SizedBox(height: 6 * s),
+            Text(
+              'Add at least one photo so buyers can see the item.',
+              style: rambaText(
+                size: 12 * s,
+                color: const Color(0xFFB42318),
+                weight: 500,
+              ),
+            ),
+          ],
           SizedBox(height: 18 * s),
           RambaField(
             label: 'Name of the item',

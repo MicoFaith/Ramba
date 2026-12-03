@@ -42,7 +42,8 @@ describe('orders and MoMo payments (mock provider)', () => {
     await wait();
     const order = (await read(created.body.id)).body;
     assert.equal(order.status, 'paid');
-    assert.equal(order.shipments[0].status, 'ramba_arranging');
+    // Mock mode auto-dispatches Ramba stock so the buyer can confirm receipt.
+    assert.equal(order.shipments[0].status, 'on_the_way');
   });
 
   it('reports a declined payment, cancels the delivery and puts the item back on sale', async () => {

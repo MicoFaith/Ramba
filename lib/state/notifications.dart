@@ -11,6 +11,7 @@ class AppNotification {
     required this.body,
     required this.at,
     required this.icon,
+    this.orderId = '',
     this.unread = true,
   });
 
@@ -19,6 +20,7 @@ class AppNotification {
   final String body;
   final DateTime at;
   final IconData icon;
+  final String orderId;
   bool unread;
 
   /// "Just now", "3 h ago", "Yesterday"...
@@ -56,6 +58,7 @@ class NotificationsController extends ChangeNotifier {
             title: n.title,
             body: n.body,
             at: n.at,
+            orderId: n.orderId,
             icon: n.seller
                 ? Icons.storefront_outlined
                 : Icons.local_shipping_outlined,

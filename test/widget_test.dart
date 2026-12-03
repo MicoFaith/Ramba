@@ -67,8 +67,9 @@ void main() {
     await loader.load();
   });
 
-  testWidgets('splash screen opens first and moves on to login',
+  testWidgets('logged out launch shows splash then the login page',
       (WidgetTester tester) async {
+    session.signOut();
     await tester.pumpWidget(const RambaApp());
 
     expect(find.byType(SplashScreen), findsOneWidget);
@@ -78,6 +79,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(LoginScreen), findsOneWidget);
+    expect(find.byType(HomeShell), findsNothing);
     expect(find.text('Continue'), findsOneWidget);
     expect(find.text('Shop smarter. Live better.'), findsOneWidget);
   });

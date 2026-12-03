@@ -1,9 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../navigation/ramba_route.dart';
 import '../widgets/auth_widgets.dart';
 import '../widgets/success_check.dart';
-import 'home_shell.dart';
 
 /// What the success screen is celebrating.
 enum SuccessKind { loggedIn, accountCreated, passwordReset }
@@ -37,17 +35,8 @@ class SuccessScreen extends StatelessWidget {
       };
 
   void _onButton(BuildContext context) {
-    if (kind == SuccessKind.passwordReset) {
-      // The login screen is the first screen of the app.
-      Navigator.of(context).popUntil((route) => route.isFirst);
-      return;
-    }
-    // Login and signup lead to the app. Earlier screens are removed so the
-    // back button does not return to the OTP code.
-    Navigator.of(context).pushAndRemoveUntil(
-      rambaRoute<void>(const HomeShell()),
-      (route) => false,
-    );
+    // AuthGate is the root: signed-in → HomeShell, signed-out → LoginScreen.
+    Navigator.of(context).popUntil((route) => route.isFirst);
   }
 
   @override

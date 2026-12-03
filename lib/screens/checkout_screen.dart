@@ -15,6 +15,7 @@ import '../widgets/home_widgets.dart' show glassColor;
 import '../widgets/product_widgets.dart' show ProductImage;
 import '../widgets/ramba_button.dart';
 import '../widgets/shop_page.dart';
+import '../widgets/storefront.dart';
 import 'cart_screen.dart' show OrderTotals;
 import 'order_success_screen.dart';
 import 'payment_screen.dart';
@@ -263,6 +264,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
             padding: EdgeInsets.fromLTRB(14 * s, 6 * s, 14 * s, 24 * s),
             children: [
+              CheckoutSteps(scale: s, current: 1),
               _SectionTitle(number: 1, title: 'Your order', scale: s),
               GlassCard(
                 padding: EdgeInsets.all(12 * s),

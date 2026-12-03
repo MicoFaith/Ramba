@@ -271,7 +271,10 @@ class DemoAuthService implements AuthService {
   Future<bool> restoreSession() async => session.signedIn;
 
   @override
-  Future<void> logout() async => session.signOut();
+  Future<void> logout() async {
+    await sessionStore.clear();
+    session.signOut();
+  }
 }
 
 /// The service the screens use. [main] installs the real one.

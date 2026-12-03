@@ -201,12 +201,15 @@ class _TestNote extends StatelessWidget {
         borderRadius: BorderRadius.circular(14),
       ),
       child: Text(
-        'Test mode: no real money is taken.',
+        'Demo mode: no real money is taken. '
+        'Approval is simulated in about 8 seconds. '
+        'Use a phone ending in 0 to see a declined payment.',
         textAlign: TextAlign.center,
         style: rambaText(
           size: 12 * scale,
           color: const Color(0xFF6B4E00),
           weight: 600,
+          height: 1.35,
         ),
       ),
     );

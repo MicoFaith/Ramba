@@ -18,6 +18,7 @@ import '../widgets/product_media.dart';
 import '../widgets/product_widgets.dart';
 import '../widgets/ramba_logo.dart';
 import '../widgets/sheets.dart';
+import '../widgets/storefront.dart';
 import 'notifications_screen.dart';
 import 'orders_screen.dart';
 import 'search_results_screen.dart';
@@ -76,24 +77,42 @@ class _HomeScreenState extends State<HomeScreen> {
         final margin = 14 * s;
         final category = _category;
 
-        final showcase = catalog
-            .where((p) =>
-                p.imageAsset != null ||
-                p.photos.isNotEmpty ||
-                VideoLibrary.pathFor(p.id) != null)
-            .take(5)
-            .toList();
+        bool hasVisual(Product p) =>
+            p.imageAsset != null ||
+            p.photos.isNotEmpty ||
+            VideoLibrary.pathFor(p.id) != null;
+        int visualFirst(Product a, Product b) {
+          final av = hasVisual(a);
+          final bv = hasVisual(b);
+          if (av == bv) return 0;
+          return av ? -1 : 1;
+        }
+
+        final showcase = catalog.where(hasVisual).take(6).toList();
+        final heroProduct = showcase.isNotEmpty
+            ? showcase.first
+            : catalog.where((p) => p.canBuy).firstOrNull;
+        final newArrivals = [
+          ...catalog.where((p) => p.canBuy && p.soldByRamba),
+        ]..sort(visualFirst);
+        final newArrivalsShown = newArrivals.take(8).toList();
         final recent = [
           for (final id in recentlyViewed.ids) ?productById(id),
         ];
         final budget = catalog
             .where((p) => p.canBuy && p.priceFrw <= 50000)
             .toList()
-          ..sort((a, b) => a.priceFrw.compareTo(b.priceFrw));
+          ..sort((a, b) {
+            final v = visualFirst(a, b);
+            return v != 0 ? v : a.priceFrw.compareTo(b.priceFrw);
+          });
         final topRated = catalog.where((p) => p.reviews > 0).toList()
           ..sort((a, b) => b.rating.compareTo(a.rating));
-        final forRent = catalog.where((p) => p.canRent).toList();
-        final donations = catalog.where((p) => p.isDonation).toList();
+        final forRent = catalog.where((p) => p.canRent).toList()
+          ..sort(visualFirst);
+        final donations = catalog.where((p) => p.isDonation).toList()
+          ..sort(visualFirst);
+        final gridCatalog = [...catalog]..sort(visualFirst);
 
         return SafeArea(
           bottom: false,
@@ -102,10 +121,10 @@ class _HomeScreenState extends State<HomeScreen> {
             slivers: [
               SliverToBoxAdapter(
                 child: Padding(
-                  padding: EdgeInsets.only(top: 8 * s, bottom: 4 * s),
+                  padding: EdgeInsets.only(top: 10 * s, bottom: 2 * s),
                   child: Center(
                     child: RambaHomeLogo(
-                      scale: s * 0.82,
+                      scale: s * 0.88,
                       color: RambaColors.brandGreen,
                     ),
                   ),
@@ -127,21 +146,30 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                 ),
               ),
-              SliverToBoxAdapter(
-                child: Padding(
-                  padding: EdgeInsets.only(top: 2 * s),
-                  child: CategoryChips(
-                    scale: s,
-                    edgePadding: margin,
-                    selected: category,
-                    onSelected: (value) => setState(() => _category = value),
+              if (category == null) ...[
+                if (listings.offline)
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: EdgeInsets.fromLTRB(margin, 8 * s, margin, 0),
+                      child: _OfflineBanner(
+                        scale: s,
+                        onRetry: () => listings.refresh(),
+                      ),
+                    ),
+                  ),
+                SliverToBoxAdapter(
+                  child: FadeUp(
+                    child: StoreHero(
+                      scale: s,
+                      width: width,
+                      product: heroProduct,
+                      onShop: () => _openResults(kind: ListingKind.sale),
+                    ),
                   ),
                 ),
-              ),
-              if (category == null) ...[
                 SliverToBoxAdapter(
                   child: Padding(
-                    padding: EdgeInsets.only(top: 6 * s),
+                    padding: EdgeInsets.only(top: 14 * s),
                     child: _QuickLinks(
                       scale: s,
                       edge: margin,
@@ -149,18 +177,41 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                   ),
                 ),
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: EdgeInsets.only(top: 10 * s),
+                    child: CategoryChips(
+                      scale: s,
+                      edgePadding: margin,
+                      selected: category,
+                      onSelected: (value) =>
+                          setState(() => _category = value),
+                    ),
+                  ),
+                ),
+                SliverToBoxAdapter(
+                  child: CampaignStrip(
+                    scale: s,
+                    rentCount: forRent.length,
+                    freeCount: donations.length,
+                    onRent: () => _openResults(kind: ListingKind.rent),
+                    onFree: () => _openResults(kind: ListingKind.donate),
+                  ),
+                ),
                 if (showcase.isNotEmpty)
                   SliverToBoxAdapter(
                     child: Padding(
-                      padding: EdgeInsets.only(top: 10 * s),
+                      padding: EdgeInsets.only(top: 22 * s),
                       child: FadeUp(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             SectionHeader(
                               scale: s,
-                              title: 'Featured',
-                              subtitle: 'Handpicked from Ramba',
+                              title: 'Featured this week',
+                              subtitle: 'Pieces with photos, ready to browse',
+                              onSeeAll: () =>
+                                  _openResults(kind: ListingKind.sale),
                             ),
                             SizedBox(height: 8 * s),
                             HeroCarousel(products: showcase, scale: s),
@@ -171,10 +222,32 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                 SliverToBoxAdapter(
                   child: Padding(
+                    padding: EdgeInsets.only(top: 20 * s),
+                    child: SectionHeader(
+                      scale: s,
+                      title: 'Shop by room',
+                      subtitle: 'Find the right piece faster',
+                      icon: Icons.grid_view_rounded,
+                    ),
+                  ),
+                ),
+                SliverToBoxAdapter(child: CategoryMosaic(scale: s)),
+                SliverToBoxAdapter(
+                  child: Padding(
                     padding: EdgeInsets.fromLTRB(margin, 18 * s, margin, 0),
                     child: _SellBanner(scale: s),
                   ),
                 ),
+                if (newArrivalsShown.isNotEmpty)
+                  _section(
+                    s: s,
+                    width: width,
+                    title: 'New from Ramba',
+                    subtitle: 'Fresh listings from the marketplace',
+                    icon: Icons.auto_awesome_outlined,
+                    products: newArrivalsShown,
+                    onSeeAll: () => _openResults(kind: ListingKind.sale),
+                  ),
                 if (recent.isNotEmpty)
                   _section(
                     s: s,
@@ -189,7 +262,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     s: s,
                     width: width,
                     title: 'Under FRW 50,000',
-                    subtitle: 'Good finds that are easy on the pocket',
+                    subtitle: 'Smart picks that are easy on the pocket',
                     icon: Icons.savings_outlined,
                     products: budget.take(8).toList(),
                     onSeeAll: () => _openResults(kind: ListingKind.sale),
@@ -199,7 +272,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     s: s,
                     width: width,
                     title: 'Rent it',
-                    subtitle: 'Pay by the day, get your deposit back',
+                    subtitle: 'Pay by the day, deposit comes back',
                     icon: Icons.event_available_outlined,
                     products: forRent.take(8).toList(),
                     onSeeAll: () => _openResults(kind: ListingKind.rent),
@@ -209,7 +282,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     s: s,
                     width: width,
                     title: 'Free for organisations',
-                    subtitle: 'Donated items for schools, churches and charities',
+                    subtitle: 'Schools, churches and charities can claim',
                     icon: Icons.volunteer_activism_outlined,
                     products: donations.take(8).toList(),
                     onSeeAll: () => _openResults(kind: ListingKind.donate),
@@ -219,34 +292,46 @@ class _HomeScreenState extends State<HomeScreen> {
                     s: s,
                     width: width,
                     title: 'Top rated',
-                    subtitle: 'Loved by buyers across Rwanda',
+                    subtitle: 'From buyers who really received the item',
                     icon: Icons.star_rounded,
                     products: topRated.take(6).toList(),
                   ),
                 for (final c in ProductCategory.values)
                   if (_count(c) > 0)
-                  _section(
-                    s: s,
-                    width: width,
-                    title: c.label,
-                    subtitle:
-                        '${_count(c)} ${_count(c) == 1 ? 'item' : 'items'}',
-                    icon: c.icon,
-                    products:
-                        catalog.where((p) => p.category == c).toList(),
-                    onSeeAll: () => _openResults(category: c),
-                  ),
+                    _section(
+                      s: s,
+                      width: width,
+                      title: c.label,
+                      subtitle:
+                          '${_count(c)} ${_count(c) == 1 ? 'item' : 'items'}',
+                      icon: c.icon,
+                      products:
+                          catalog.where((p) => p.category == c).toList(),
+                      onSeeAll: () => _openResults(category: c),
+                    ),
                 SliverToBoxAdapter(
                   child: Padding(
-                    padding: EdgeInsets.only(top: 22 * s, bottom: 12 * s),
+                    padding: EdgeInsets.only(top: 22 * s, bottom: 8 * s),
                     child: SectionHeader(
                       scale: s,
-                      title: 'Explore all furniture',
-                      subtitle: '${catalog.length} pieces to browse',
+                      title: 'Explore everything',
+                      subtitle: '${catalog.length} pieces on Ramba',
                     ),
                   ),
                 ),
-              ] else
+              ] else ...[
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: EdgeInsets.only(top: 8 * s),
+                    child: CategoryChips(
+                      scale: s,
+                      edgePadding: margin,
+                      selected: category,
+                      onSelected: (value) =>
+                          setState(() => _category = value),
+                    ),
+                  ),
+                ),
                 SliverToBoxAdapter(
                   child: Padding(
                     padding: EdgeInsets.only(top: 14 * s, bottom: 12 * s),
@@ -260,16 +345,32 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                   ),
                 ),
+              ],
               SliverPadding(
                 padding: EdgeInsets.symmetric(horizontal: margin),
-                sliver: SliverProductGrid(
-                  products: category == null
-                      ? catalog
-                      : catalog.where((p) => p.category == category).toList(),
-                  scale: s,
-                  width: width - margin * 2,
-                ),
+                sliver: listings.loading && catalog.isEmpty
+                    ? SliverToBoxAdapter(
+                        child: Padding(
+                          padding: EdgeInsets.symmetric(vertical: 40 * s),
+                          child: const Center(
+                            child: CircularProgressIndicator(
+                              color: RambaColors.brandGreen,
+                            ),
+                          ),
+                        ),
+                      )
+                    : SliverProductGrid(
+                        products: category == null
+                            ? gridCatalog
+                            : [
+                                ...catalog.where((p) => p.category == category),
+                              ]..sort(visualFirst),
+                        scale: s,
+                        width: width - margin * 2,
+                      ),
               ),
+              if (category == null)
+                SliverToBoxAdapter(child: TrustFooter(scale: s)),
               SliverToBoxAdapter(child: SizedBox(height: 28 * s)),
             ],
           ),
@@ -332,18 +433,48 @@ class _QuickLinks extends StatelessWidget {
     final s = scale;
     void go(Widget screen) =>
         Navigator.of(context).push(rambaRoute<void>(screen));
-    final links = <(String, IconData, VoidCallback)>[
-      ('Buy', Icons.shopping_bag_outlined, () => onKind(ListingKind.sale)),
-      ('Rent', Icons.event_available_outlined, () => onKind(ListingKind.rent)),
-      ('Free', Icons.volunteer_activism_outlined, () => onKind(ListingKind.donate)),
-      ('Orders', Icons.receipt_long_outlined, () => go(const OrdersScreen())),
-      ('Sell', Icons.sell_outlined, () => go(const SellScreen())),
+    final links = <(String, IconData, Color, Color, VoidCallback)>[
+      (
+        'Buy',
+        Icons.shopping_bag_outlined,
+        RambaColors.mint,
+        RambaColors.mintDeep,
+        () => onKind(ListingKind.sale),
+      ),
+      (
+        'Rent',
+        Icons.event_available_outlined,
+        RambaColors.sand,
+        RambaColors.sandDeep,
+        () => onKind(ListingKind.rent),
+      ),
+      (
+        'Free',
+        Icons.volunteer_activism_outlined,
+        RambaColors.skySage,
+        RambaColors.mintDeep,
+        () => onKind(ListingKind.donate),
+      ),
+      (
+        'Orders',
+        Icons.receipt_long_outlined,
+        const Color(0xFFE8F0EA),
+        RambaColors.greenTintBorder,
+        () => go(const OrdersScreen()),
+      ),
+      (
+        'Sell',
+        Icons.sell_outlined,
+        const Color(0xFFF0E6D4),
+        RambaColors.sandDeep,
+        () => go(const SellScreen()),
+      ),
     ];
     return Padding(
       padding: EdgeInsets.symmetric(horizontal: edge - 4 * s),
       child: Row(
         children: [
-          for (final (label, icon, onTap) in links)
+          for (final (label, icon, wash, edgeColor, onTap) in links)
             Expanded(
               child: Semantics(
                 button: true,
@@ -354,17 +485,21 @@ class _QuickLinks extends StatelessWidget {
                   onTap: onTap,
                   radius: 38,
                   child: ConstrainedBox(
-                    constraints: const BoxConstraints(minHeight: 72),
+                    constraints: const BoxConstraints(minHeight: 76),
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Container(
-                          width: 50 * s,
-                          height: 50 * s,
+                          width: 52 * s,
+                          height: 52 * s,
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
-                            color: glassColor(0.9),
-                            border: Border.all(color: Colors.white),
+                            gradient: LinearGradient(
+                              begin: Alignment.topLeft,
+                              end: Alignment.bottomRight,
+                              colors: [wash, Colors.white],
+                            ),
+                            border: Border.all(color: edgeColor),
                             boxShadow: const [
                               BoxShadow(
                                 color: Color(0x14000000),
@@ -379,7 +514,7 @@ class _QuickLinks extends StatelessWidget {
                             color: RambaColors.greenText,
                           ),
                         ),
-                        SizedBox(height: 5 * s),
+                        SizedBox(height: 6 * s),
                         Text(
                           label,
                           style: rambaText(
@@ -399,6 +534,56 @@ class _QuickLinks extends StatelessWidget {
     );
   }
 }
+class _OfflineBanner extends StatelessWidget {
+  const _OfflineBanner({required this.scale, required this.onRetry});
+
+  final double scale;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = scale;
+    return Material(
+      color: const Color(0xFFFFF4D6),
+      borderRadius: BorderRadius.circular(14),
+      child: Padding(
+        padding: EdgeInsets.symmetric(horizontal: 12 * s, vertical: 10 * s),
+        child: Row(
+          children: [
+            Icon(
+              Icons.wifi_off_rounded,
+              size: 18 * s,
+              color: const Color(0xFF6B4E00),
+            ),
+            SizedBox(width: 8 * s),
+            Expanded(
+              child: Text(
+                'Showing saved catalogue. Server is offline.',
+                style: rambaText(
+                  size: 12 * s,
+                  color: const Color(0xFF6B4E00),
+                  weight: 600,
+                ),
+              ),
+            ),
+            TextButton(
+              onPressed: onRetry,
+              child: Text(
+                'Retry',
+                style: rambaText(
+                  size: 12 * s,
+                  color: RambaColors.greenText,
+                  weight: 700,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 /// Invites people to post their own items to sell, rent or give away.
 class _SellBanner extends StatelessWidget {
   const _SellBanner({required this.scale});
@@ -426,8 +611,20 @@ class _SellBanner extends StatelessWidget {
               gradient: const LinearGradient(
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
-                colors: [Color(0xFF3E9A5A), Color(0xFF1F6B36)],
+                colors: [
+                  Color(0xFF3A9A5F),
+                  Color(0xFF1B7A45),
+                  Color(0xFF0F5C32),
+                ],
+                stops: [0.0, 0.55, 1.0],
               ),
+              boxShadow: const [
+                BoxShadow(
+                  color: Color(0x331B7A45),
+                  blurRadius: 18,
+                  offset: Offset(0, 8),
+                ),
+              ],
             ),
             child: Row(
               children: [
@@ -436,7 +633,10 @@ class _SellBanner extends StatelessWidget {
                   height: 46 * s,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    color: Colors.white.withValues(alpha: 0.2),
+                    color: Colors.white.withValues(alpha: 0.18),
+                    border: Border.all(
+                      color: Colors.white.withValues(alpha: 0.35),
+                    ),
                   ),
                   child: Icon(Icons.sell_outlined, size: 24 * s, color: Colors.white),
                 ),
@@ -459,7 +659,7 @@ class _SellBanner extends StatelessWidget {
                         'Ramba handles payment and delivery.',
                         style: rambaText(
                           size: 12 * s,
-                          color: Colors.white.withValues(alpha: 0.9),
+                          color: Colors.white.withValues(alpha: 0.92),
                           weight: 400,
                           height: 1.35,
                         ),
@@ -767,8 +967,16 @@ class _HeroCard extends StatelessWidget {
                             vertical: 10 * s,
                           ),
                           decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: BorderRadius.circular(30),
+                            gradient: const LinearGradient(
+                              colors: [
+                                Color(0xFFFFFCF8),
+                                Color(0xFFF3EADF),
+                              ],
+                            ),
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(
+                              color: Colors.white.withValues(alpha: 0.7),
+                            ),
                           ),
                           child: Text(
                             'Shop now',

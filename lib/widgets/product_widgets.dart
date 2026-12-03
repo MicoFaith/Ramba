@@ -74,11 +74,26 @@ class ProductImage extends StatelessWidget {
 
   /// A soft colour for each kind of item, so the grid does not look flat.
   static List<Color> _tint(ProductCategory category) => switch (category) {
-        ProductCategory.livingRoom => const [Color(0xFFF8F3E9), Color(0xFFE6D9BE)],
-        ProductCategory.bedroom => const [Color(0xFFF1F3FA), Color(0xFFD3DAEE)],
-        ProductCategory.dining => const [Color(0xFFFAF1EB), Color(0xFFEBD3C4)],
-        ProductCategory.storage => const [Color(0xFFF4F7F2), Color(0xFFD5E0D3)],
-        ProductCategory.equipment => const [Color(0xFFF5F0F8), Color(0xFFDDD0E6)],
+        ProductCategory.livingRoom => const [
+            Color(0xFFF8F1E4),
+            Color(0xFFE2CFB0),
+          ],
+        ProductCategory.bedroom => const [
+            Color(0xFFEAF3EE),
+            Color(0xFFC6DCCF),
+          ],
+        ProductCategory.dining => const [
+            Color(0xFFF7EDE4),
+            Color(0xFFE4CDB8),
+          ],
+        ProductCategory.storage => const [
+            Color(0xFFEEF4F0),
+            Color(0xFFC9DCCF),
+          ],
+        ProductCategory.equipment => const [
+            Color(0xFFE8F1ED),
+            Color(0xFFBFD8CC),
+          ],
       };
 
   Widget _placeholder(BuildContext context) {
@@ -317,12 +332,31 @@ class AddToCartButton extends StatelessWidget {
                   width: size,
                   height: size,
                   decoration: BoxDecoration(
-                    color: inCart ? RambaColors.brandGreen : Colors.white,
+                    gradient: inCart
+                        ? const LinearGradient(
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                            colors: [
+                              RambaColors.brandGreenMid,
+                              RambaColors.brandGreen,
+                            ],
+                          )
+                        : null,
+                    color: inCart ? null : RambaColors.cardFill,
                     shape: BoxShape.circle,
                     border: Border.all(
                       color: RambaColors.brandGreen,
                       width: 1.5,
                     ),
+                    boxShadow: inCart
+                        ? const [
+                            BoxShadow(
+                              color: Color(0x33156B3C),
+                              blurRadius: 8,
+                              offset: Offset(0, 3),
+                            ),
+                          ]
+                        : null,
                   ),
                   child: AnimatedSwitcher(
                     duration: motion(context, const Duration(milliseconds: 200)),
@@ -411,17 +445,32 @@ class ProductTag extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final rent = text == 'For rent';
+    final free = text == 'Free';
     return Container(
       padding: EdgeInsets.symmetric(horizontal: 8 * scale, vertical: 3 * scale),
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.9),
-        borderRadius: BorderRadius.circular(20),
+        color: free
+            ? RambaColors.mint
+            : rent
+                ? RambaColors.sand
+                : RambaColors.cardFill.withValues(alpha: 0.95),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(
+          color: free
+              ? RambaColors.mintDeep
+              : rent
+                  ? RambaColors.sandDeep
+                  : RambaColors.cardBorder,
+        ),
       ),
       child: Text(
         text,
         style: rambaText(
           size: 10 * scale,
-          color: RambaColors.greenText,
+          color: free || rent
+              ? RambaColors.greenText
+              : RambaColors.strongText,
           weight: 700,
         ),
       ),
@@ -431,36 +480,52 @@ class ProductTag extends StatelessWidget {
 
 /// The card used everywhere products are listed: photo, name, rating, price
 /// and a quick "add to cart" button. Tapping it opens the product page.
-class ProductCard extends StatelessWidget {
+class ProductCard extends StatefulWidget {
   const ProductCard({super.key, required this.product, required this.scale});
 
   final Product product;
   final double scale;
 
-  static const double imageAspect = 0.86;
-  static const double _pad = 5;
+  static const double imageAspect = 0.92;
 
   /// Height of a card of the given [width], so rows and grids can reserve it.
   static double heightFor(double width, double scale, double textScale) {
     final s = scale;
-    final imageWidth = width - 2 * _pad * s - 2;
-    return 2 +
-        2 * _pad * s +
-        imageWidth / imageAspect +
-        _detailsHeight(s, textScale);
+    // Border is drawn inside the card, so the image is slightly narrower.
+    final imageWidth = width - 2;
+    return imageWidth / imageAspect +
+        _detailsHeight(s, textScale) +
+        4; // border + breathing room
   }
 
-  static double _nameHeight(double s, double ts) => 12.4 * s * 1.3 * ts;
+  static double _nameHeight(double s, double ts) => 13 * s * 1.25 * ts;
   static double _ratingHeight(double s, double ts) => 15 * s * ts;
 
   static double _detailsHeight(double s, double ts) =>
-      9 * s + _nameHeight(s, ts) + 2 * s + _ratingHeight(s, ts) + 46 + 2 * s;
+      12 * s +
+      _nameHeight(s, ts) +
+      3 * s +
+      _ratingHeight(s, ts) +
+      2 * s +
+      42 * ts.clamp(1.0, 1.4) +
+      12 * s;
+
+  @override
+  State<ProductCard> createState() => _ProductCardState();
+}
+
+class _ProductCardState extends State<ProductCard> {
+  bool _pressed = false;
+
+  Product get product => widget.product;
+  double get scale => widget.scale;
 
   @override
   Widget build(BuildContext context) {
     final s = scale;
     final ts = textScaleOf(context);
     final hasVideo = VideoLibrary.pathFor(product.id) != null;
+    final duration = motion(context, const Duration(milliseconds: 140));
 
     return Semantics(
       container: true,
@@ -469,48 +534,68 @@ class ProductCard extends StatelessWidget {
       onTap: () => openProduct(context, product),
       label:
           '${product.name}, ${product.badge ?? product.type}, ${product.priceLabel}, ${product.reviews > 0 ? 'rated ${product.rating.toStringAsFixed(1)}' : 'sold by ${product.sellerName}'}',
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(18 * s),
-          border: Border.all(color: Colors.white.withValues(alpha: 0.85)),
-          color: Colors.white.withValues(alpha: 0.62),
-          boxShadow: const [
-            BoxShadow(
-              color: Color(0x14000000),
-              blurRadius: 18,
-              offset: Offset(0, 6),
-            ),
-          ],
-        ),
-        child: Material(
-          type: MaterialType.transparency,
-          child: InkWell(
-            borderRadius: BorderRadius.circular(18 * s),
-            onTap: () => openProduct(context, product),
-            child: Padding(
-              padding: EdgeInsets.all(_pad * s),
+      child: AnimatedScale(
+        scale: _pressed ? 0.97 : 1,
+        duration: duration,
+        curve: Curves.easeOutCubic,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(RambaSpace.radiusLg * s.clamp(0.9, 1.1)),
+            border: Border.all(color: RambaColors.cardBorder),
+            color: RambaColors.cardFill,
+            boxShadow: RambaSpace.cardShadow,
+          ),
+          child: Material(
+            type: MaterialType.transparency,
+            child: InkWell(
+              borderRadius:
+                  BorderRadius.circular(RambaSpace.radiusLg * s.clamp(0.9, 1.1)),
+              onTap: () => openProduct(context, product),
+              onHighlightChanged: (v) => setState(() => _pressed = v),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   AspectRatio(
-                    aspectRatio: imageAspect,
+                    aspectRatio: ProductCard.imageAspect,
                     child: Stack(
                       fit: StackFit.expand,
                       children: [
                         ClipRRect(
-                          borderRadius: BorderRadius.circular(14 * s),
+                          borderRadius: BorderRadius.vertical(
+                            top: Radius.circular(
+                              RambaSpace.radiusLg * s.clamp(0.9, 1.1) - 1,
+                            ),
+                          ),
                           child: ExcludeSemantics(
                             child: ProductMedia(
                               product: product,
                               scale: s,
-                              alignment: const Alignment(0, 0.35),
+                              alignment: const Alignment(0, 0.3),
+                            ),
+                          ),
+                        ),
+                        Positioned(
+                          left: 0,
+                          right: 0,
+                          bottom: 0,
+                          height: 48 * s,
+                          child: const DecoratedBox(
+                            decoration: BoxDecoration(
+                              gradient: LinearGradient(
+                                begin: Alignment.topCenter,
+                                end: Alignment.bottomCenter,
+                                colors: [
+                                  Color(0x00000000),
+                                  Color(0x22000000),
+                                ],
+                              ),
                             ),
                           ),
                         ),
                         if (product.badge != null)
                           Positioned(
-                            top: 8 * s,
-                            left: 8 * s,
+                            top: 10 * s,
+                            left: 10 * s,
                             child: ExcludeSemantics(
                               child: ProductTag(text: product.badge!, scale: s),
                             ),
@@ -525,12 +610,14 @@ class ProductCard extends StatelessWidget {
                                 size: 24 * s,
                                 color: Colors.white,
                                 shadows: const [
-                                  Shadow(blurRadius: 6, color: Color(0x66000000)),
+                                  Shadow(
+                                    blurRadius: 6,
+                                    color: Color(0x66000000),
+                                  ),
                                 ],
                               ),
                             ),
                           ),
-                        // The heart's 44 x 44 area is centred on the corner.
                         Positioned(
                           top: 4 * s - (44 - 30 * s) / 2,
                           right: 4 * s - (44 - 30 * s) / 2,
@@ -541,13 +628,12 @@ class ProductCard extends StatelessWidget {
                   ),
                   ExcludeSemantics(
                     child: Padding(
-                      padding: EdgeInsets.fromLTRB(5 * s, 9 * s, 0, 0),
+                      padding: EdgeInsets.fromLTRB(12 * s, 10 * s, 8 * s, 0),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          // Long names shrink slightly instead of being cut.
                           SizedBox(
-                            height: _nameHeight(s, ts),
+                            height: ProductCard._nameHeight(s, ts),
                             child: FittedBox(
                               fit: BoxFit.scaleDown,
                               alignment: Alignment.centerLeft,
@@ -555,17 +641,17 @@ class ProductCard extends StatelessWidget {
                                 product.name,
                                 maxLines: 1,
                                 style: rambaText(
-                                  size: 12.4 * s,
+                                  size: 13 * s,
                                   color: RambaColors.strongText,
                                   weight: 600,
-                                  height: 1.3,
+                                  height: 1.25,
                                 ),
                               ),
                             ),
                           ),
-                          SizedBox(height: 2 * s),
+                          SizedBox(height: 3 * s),
                           SizedBox(
-                            height: _ratingHeight(s, ts),
+                            height: ProductCard._ratingHeight(s, ts),
                             child: product.reviews > 0
                                 ? RatingLine(product: product, scale: s)
                                 : SellerLine(product: product, scale: s),
@@ -575,9 +661,9 @@ class ProductCard extends StatelessWidget {
                     ),
                   ),
                   Padding(
-                    padding: EdgeInsets.only(left: 5 * s, top: 0),
+                    padding: EdgeInsets.fromLTRB(12 * s, 2 * s, 6 * s, 8 * s),
                     child: SizedBox(
-                      height: 46,
+                      height: 42,
                       child: Row(
                         children: [
                           Expanded(
@@ -589,9 +675,10 @@ class ProductCard extends StatelessWidget {
                                   product.priceLabel,
                                   maxLines: 1,
                                   style: rambaText(
-                                    size: 13.6 * s,
+                                    size: 14.5 * s,
                                     color: RambaColors.greenText,
-                                    weight: 700,
+                                    weight: 800,
+                                    letterSpacing: -0.2,
                                   ),
                                 ),
                               ),

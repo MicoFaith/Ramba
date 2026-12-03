@@ -12,7 +12,6 @@ import '../theme/ramba_theme.dart';
 import '../utils/layout.dart';
 import '../widgets/shop_page.dart';
 import '../widgets/tab_header.dart';
-import 'login_screen.dart';
 import 'notifications_screen.dart';
 import 'orders_screen.dart';
 import 'org_register_screen.dart';
@@ -76,10 +75,8 @@ class ProfileScreen extends StatelessWidget {
     listings.reset();
     notifications.reset();
     if (!context.mounted) return;
-    Navigator.of(context).pushAndRemoveUntil(
-      rambaRoute<void>(const LoginScreen()),
-      (route) => false,
-    );
+    // AuthGate rebuilds to LoginScreen when [session] is signed out.
+    Navigator.of(context).popUntil((route) => route.isFirst);
   }
 
   @override
@@ -143,11 +140,15 @@ class ProfileContent extends StatelessWidget {
                     height: 60 * s,
                     decoration: const BoxDecoration(
                       shape: BoxShape.circle,
-                      gradient: LinearGradient(
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                        colors: [Color(0xFF3E9A5A), Color(0xFF1F6B36)],
-                      ),
+                    gradient: LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [
+                        RambaColors.brandGreenMid,
+                        RambaColors.brandGreen,
+                        RambaColors.brandGreenDeep,
+                      ],
+                    ),
                     ),
                     alignment: Alignment.center,
                     child: Text(

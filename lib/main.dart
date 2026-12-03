@@ -1,9 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'data/video_library.dart';
-import 'navigation/ramba_route.dart';
-import 'screens/login_screen.dart';
-import 'screens/splash_screen.dart';
+import 'screens/auth_gate.dart';
 import 'services/auth_service.dart';
 import 'services/session_store.dart';
 import 'state/cart.dart';
@@ -51,10 +49,9 @@ class _RambaAppState extends State<RambaApp> {
     recentlyViewed.clear();
     notifications.reset();
     sessionStore.clear();
-    _navigatorKey.currentState?.pushAndRemoveUntil(
-      rambaRoute<void>(const LoginScreen()),
-      (route) => false,
-    );
+    session.signOut();
+    // AuthGate listens to [session] and shows LoginScreen.
+    _navigatorKey.currentState?.popUntil((route) => route.isFirst);
   }
 
   @override
@@ -64,7 +61,7 @@ class _RambaAppState extends State<RambaApp> {
       navigatorKey: _navigatorKey,
       debugShowCheckedModeBanner: false,
       theme: buildRambaTheme(),
-      home: const SplashScreen(),
+      home: const AuthGate(),
     );
   }
 }

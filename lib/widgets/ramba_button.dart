@@ -36,7 +36,7 @@ class RambaButton extends StatelessWidget {
         duration: const Duration(milliseconds: 150),
         opacity: onTap == null ? 0.5 : 1,
         child: Material(
-          color: secondary ? Colors.white : RambaColors.brandGreen,
+          color: Colors.transparent,
           elevation: 0,
           borderRadius: BorderRadius.circular(16),
           child: InkWell(
@@ -52,6 +52,18 @@ class RambaButton extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(16),
+                gradient: secondary
+                    ? null
+                    : const LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: [
+                          RambaColors.brandGreenMid,
+                          RambaColors.brandGreen,
+                          RambaColors.brandGreenDeep,
+                        ],
+                      ),
+                color: secondary ? RambaColors.cardFill : null,
                 border: secondary
                     ? Border.all(color: RambaColors.brandGreen, width: 1.5)
                     : null,
@@ -59,9 +71,9 @@ class RambaButton extends StatelessWidget {
                     ? null
                     : const [
                         BoxShadow(
-                          color: Color(0x40268243),
-                          blurRadius: 16,
-                          offset: Offset(0, 6),
+                          color: Color(0x331B7A45),
+                          blurRadius: 14,
+                          offset: Offset(0, 5),
                         ),
                       ],
               ),

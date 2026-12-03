@@ -22,7 +22,7 @@ class OrderStatusStyle {
   final IconData icon;
 
   static const _green = Color(0xFF1F652D);
-  static const _greenBg = Color(0xFFDCEBDD);
+  static const _greenBg = Color(0xFFE4F2EA);
   static const _amber = Color(0xFF8A5A00);
   static const _amberBg = Color(0xFFFBEBC8);
   static const _red = Color(0xFFB02A1D);

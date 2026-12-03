@@ -13,16 +13,16 @@ class TabHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = scale;
     return Padding(
-      padding: EdgeInsets.fromLTRB(16 * s, 18 * s, 16 * s, 10 * s),
+      padding: EdgeInsets.fromLTRB(16 * s, 18 * s, 16 * s, 12 * s),
       child: Semantics(
         header: true,
         child: Text(
           title,
           style: rambaText(
-            size: 22 * s,
+            size: 26 * s,
             color: RambaColors.strongText,
-            weight: 700,
-            letterSpacing: -0.3,
+            weight: 800,
+            letterSpacing: -0.5,
           ),
         ),
       ),
@@ -57,33 +57,47 @@ class EmptyState extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(
-                icon,
-                size: 54 * s,
-                color: RambaColors.greenText.withValues(alpha: 0.6),
+              Container(
+                width: 84 * s,
+                height: 84 * s,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: const LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [RambaColors.mint, RambaColors.sand],
+                  ),
+                  border: Border.all(color: RambaColors.cardBorder),
+                ),
+                child: Icon(
+                  icon,
+                  size: 36 * s,
+                  color: RambaColors.greenText,
+                ),
               ),
-              SizedBox(height: 14 * s),
+              SizedBox(height: 18 * s),
               Text(
                 title,
                 textAlign: TextAlign.center,
                 style: rambaText(
-                  size: 16 * s,
+                  size: 18 * s,
                   color: RambaColors.strongText,
                   weight: 700,
+                  letterSpacing: -0.2,
                 ),
               ),
-              SizedBox(height: 6 * s),
+              SizedBox(height: 8 * s),
               Text(
                 message,
                 textAlign: TextAlign.center,
                 style: rambaText(
-                  size: 12.6 * s,
+                  size: 13.2 * s,
                   color: RambaColors.mutedText,
                   weight: 400,
-                  height: 1.4,
+                  height: 1.45,
                 ),
               ),
-              if (child != null) ...[SizedBox(height: 18 * s), child!],
+              if (child != null) ...[SizedBox(height: 20 * s), child!],
             ],
           ),
         ),

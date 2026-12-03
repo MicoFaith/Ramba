@@ -9,9 +9,10 @@ import '../state/session.dart';
 import '../theme/ramba_theme.dart';
 import '../utils/format.dart';
 
-/// White "frosted glass" fill used on bars and buttons over the background.
-Color glassColor([double opacity = 0.72]) =>
-    Colors.white.withValues(alpha: opacity);
+/// Soft shopfront fill used on bars and buttons over the background. A hint of
+/// warm cream keeps it from looking like cold grey glass.
+Color glassColor([double opacity = 0.82]) =>
+    RambaColors.cardFill.withValues(alpha: opacity);
 
 /// The row at the top of the home screen: notifications on the left, the
 /// search box in the middle and the profile picture on the right.
@@ -69,8 +70,8 @@ class _GlassCircle extends StatelessWidget {
       height: size,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        color: glassColor(0.85),
-        border: Border.all(color: Colors.white),
+        color: glassColor(0.95),
+        border: Border.all(color: RambaColors.cardBorder),
         boxShadow: const [
           BoxShadow(
             color: Color(0x14000000),
@@ -179,11 +180,15 @@ class _ProfileButton extends StatelessWidget {
                   gradient: const LinearGradient(
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
-                    colors: [Color(0xFF3E9A5A), Color(0xFF1F6B36)],
+                    colors: [
+                      RambaColors.brandGreenMid,
+                      RambaColors.brandGreen,
+                      RambaColors.brandGreenDeep,
+                    ],
                   ),
                   boxShadow: const [
                     BoxShadow(
-                      color: Color(0x2A268243),
+                      color: Color(0x2A1B7A45),
                       blurRadius: 12,
                       offset: Offset(0, 4),
                     ),
@@ -229,12 +234,12 @@ class _SearchPill extends StatelessWidget {
       child: Container(
         height: h,
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(h / 2),
-          color: glassColor(0.85),
-          border: Border.all(color: Colors.white),
+          borderRadius: BorderRadius.circular(14),
+          color: glassColor(0.95),
+          border: Border.all(color: RambaColors.cardBorder),
           boxShadow: const [
             BoxShadow(
-              color: Color(0x14000000),
+              color: Color(0x12000000),
               blurRadius: 12,
               offset: Offset(0, 4),
             ),
@@ -427,17 +432,29 @@ class _Chip extends StatelessWidget {
                 vertical: 8 * s,
               ),
               decoration: BoxDecoration(
-                color: selected ? RambaColors.brandGreen : glassColor(0.7),
-                borderRadius: BorderRadius.circular(30),
+                gradient: selected
+                    ? const LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: [
+                          RambaColors.brandGreenMid,
+                          RambaColors.brandGreen,
+                        ],
+                      )
+                    : null,
+                color: selected ? null : glassColor(0.9),
+                borderRadius: BorderRadius.circular(14),
                 border: Border.all(
-                  color: selected ? RambaColors.brandGreen : Colors.white,
+                  color: selected
+                      ? RambaColors.brandGreen
+                      : RambaColors.cardBorder,
                 ),
                 boxShadow: selected
                     ? const [
                         BoxShadow(
-                          color: Color(0x40268243),
-                          blurRadius: 12,
-                          offset: Offset(0, 4),
+                          color: Color(0x331B7A45),
+                          blurRadius: 10,
+                          offset: Offset(0, 3),
                         ),
                       ]
                     : const [],
@@ -504,8 +521,13 @@ class SectionHeader extends StatelessWidget {
               width: 34 * s,
               height: 34 * s,
               decoration: BoxDecoration(
-                color: RambaColors.greenTint,
+                gradient: const LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [RambaColors.mint, RambaColors.sand],
+                ),
                 borderRadius: BorderRadius.circular(12 * s),
+                border: Border.all(color: RambaColors.greenTintBorder),
               ),
               child: Icon(icon, size: 19 * s, color: RambaColors.greenText),
             ),
@@ -692,8 +714,10 @@ class RambaBottomNav extends StatelessWidget {
         filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
         child: Container(
           decoration: BoxDecoration(
-            color: glassColor(0.78),
-            border: const Border(top: BorderSide(color: Color(0xCCFFFFFF))),
+            color: glassColor(0.94),
+            border: const Border(
+              top: BorderSide(color: RambaColors.cardBorder),
+            ),
           ),
           padding: EdgeInsets.only(bottom: bottomInset),
           child: Row(
@@ -770,9 +794,9 @@ class _NavButton extends StatelessWidget {
                       ),
                       decoration: BoxDecoration(
                         color: selected
-                            ? RambaColors.brandGreen.withValues(alpha: 0.14)
+                            ? RambaColors.mint.withValues(alpha: 0.9)
                             : Colors.transparent,
-                        borderRadius: BorderRadius.circular(20),
+                        borderRadius: BorderRadius.circular(14),
                       ),
                       child: AnimatedScale(
                         scale: selected ? 1.06 : 1,

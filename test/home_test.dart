@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:typed_data';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart' show Scrollable, SizedBox, Size;
 import 'package:flutter_test/flutter_test.dart';
@@ -363,6 +364,13 @@ Future<void> openHome(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
+Future<void> showFeatured(WidgetTester tester) async {
+  await tester.scrollUntilVisible(
+    find.text('Featured this week'),
+    300,
+    scrollable: find.byType(Scrollable).first,
+  );
+}
 Future<void> closeApp(WidgetTester tester) async {
   await tester.pumpWidget(const SizedBox());
 }
@@ -421,7 +429,8 @@ void main() {
     expect(find.byType(HomeShell), findsOneWidget);
     expect(find.byType(HomeScreen), findsOneWidget);
     expect(find.text('Search furniture'), findsOneWidget);
-    expect(find.text('Featured'), findsOneWidget);
+    await showFeatured(tester);
+    expect(find.text('Featured this week'), findsOneWidget);
     final nav = find.byType(RambaBottomNav);
     for (final tab in ['Home', 'Categories', 'Favorites', 'Cart', 'Account']) {
       expect(
@@ -440,13 +449,18 @@ void main() {
   testWidgets('the home page scrolls down through categories', (tester) async {
     await openHome(tester);
 
-    expect(find.text('Got something to pass on?'), findsOneWidget);
     await tester.scrollUntilVisible(
-      find.text('Explore all furniture'),
+      find.text('Got something to pass on?'),
       400,
       scrollable: find.byType(Scrollable).first,
     );
-    expect(find.text('Explore all furniture'), findsOneWidget);
+    expect(find.text('Got something to pass on?'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Explore everything'),
+      400,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('Explore everything'), findsOneWidget);
     expect(tester.takeException(), isNull);
     await closeApp(tester);
   });
@@ -528,11 +542,12 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Huye Bed Frame'), findsOneWidget);
     expect(find.text('Lamu Armchair'), findsNothing);
-    expect(find.text('Featured'), findsNothing);
+    expect(find.text('Featured this week'), findsNothing);
 
     tester.semantics.tap(find.semantics.byLabel('All category'));
     await tester.pumpAndSettle();
-    expect(find.text('Featured'), findsOneWidget);
+    await showFeatured(tester);
+    expect(find.text('Featured this week'), findsOneWidget);
     await closeApp(tester);
     handle.dispose();
   });
@@ -649,7 +664,8 @@ void main() {
     expect(find.text('Your cart is empty'), findsOneWidget);
     await tester.tap(find.text('Start shopping'));
     await tester.pumpAndSettle();
-    expect(find.text('Featured'), findsOneWidget);
+    await showFeatured(tester);
+    expect(find.text('Featured this week'), findsOneWidget);
     await closeApp(tester);
   });
 
@@ -668,9 +684,22 @@ void main() {
   });
 
   Future<void> fillDelivery(WidgetTester tester) async {
-    await tester.enterText(find.byType(TextField).at(0), 'Faith Mico');
-    await tester.enterText(find.byType(TextField).at(1), '788123456');
-    await tester.enterText(find.byType(TextField).at(2), 'Kimironko, KG 11 Ave');
+    // Address can sit below the fold on tall rent checkouts.
+    await tester.scrollUntilVisible(
+      find.text('Delivery address'),
+      200,
+      scrollable: find.descendant(
+        of: find.byType(CheckoutScreen),
+        matching: find.byType(Scrollable),
+      ).first,
+    );
+    final fields = find.descendant(
+      of: find.byType(CheckoutScreen),
+      matching: find.byType(TextField),
+    );
+    await tester.enterText(fields.at(0), 'Faith Mico');
+    await tester.enterText(fields.at(1), '788123456');
+    await tester.enterText(fields.at(2), 'Kimironko, KG 11 Ave');
     await tester.pump();
   }
 
@@ -698,8 +727,12 @@ void main() {
       (tester) async {
     await openHome(tester);
     await openCheckout(tester);
-    await tester.scrollUntilVisible(find.text('MTN Mobile Money'), 200,
-        scrollable: find.byType(Scrollable).first);
+    await tester.scrollUntilVisible(
+      find.textContaining('Ramba holds your money'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('MTN Mobile Money'), findsOneWidget);
     expect(find.text('Pay on handover'), findsNothing);
     expect(find.textContaining('Ramba holds your money'), findsOneWidget);
     await closeApp(tester);
@@ -984,7 +1017,12 @@ void main() {
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
     await openHome(tester);
 
-    expect(find.text('Featured'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Featured this week'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('Featured this week'), findsOneWidget);
     expect(tester.takeException(), isNull);
 
     await addFirstProduct(tester);
@@ -1031,11 +1069,12 @@ void main() {
   }
 
   Future<void> scrollTo(WidgetTester tester, Finder finder) async {
-    await tester.scrollUntilVisible(
-      finder,
-      200,
-      scrollable: find.byType(Scrollable).first,
-    );
+    // Prefer the top-most page scroll view (product / order detail), not Home.
+    final scrollables = find.byType(Scrollable);
+    final scrollable = scrollables.evaluate().length > 1
+        ? scrollables.last
+        : scrollables.first;
+    await tester.scrollUntilVisible(finder, 200, scrollable: scrollable);
   }
 
   testWidgets('a rental item can only be rented, deposit included',
@@ -1160,10 +1199,26 @@ void main() {
   });
 
   Future<void> openSell(WidgetTester tester) async {
-    await scrollTo(tester, find.text('Got something to pass on?'));
-    await tester.tap(find.text('Got something to pass on?'));
+    await openTab(tester, 'Account');
+    await tester.tap(find.text('Sell, rent or donate'));
     await tester.pumpAndSettle();
     expect(find.byType(SellScreen), findsOneWidget);
+  }
+
+  Future<void> addListingPhoto(WidgetTester tester) async {
+    // 1×1 PNG so MemoryImage can decode the preview tile.
+    const png = <int>[
+      0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D,
+      0x49, 0x48, 0x44, 0x52, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01,
+      0x08, 0x02, 0x00, 0x00, 0x00, 0x90, 0x77, 0x53, 0xDE, 0x00, 0x00, 0x00,
+      0x0C, 0x49, 0x44, 0x41, 0x54, 0x08, 0xD7, 0x63, 0xF8, 0xCF, 0xC0, 0x00,
+      0x00, 0x00, 0x03, 0x00, 0x01, 0x00, 0x05, 0xFE, 0xD4, 0xEF, 0x00, 0x00,
+      0x00, 0x00, 0x49, 0x45, 0x4E, 0x44, 0xAE, 0x42, 0x60, 0x82,
+    ];
+    PostItemScreen.testPickPhoto = () async => Uint8List.fromList(png);
+    addTearDown(() => PostItemScreen.testPickPhoto = null);
+    await tester.tap(find.text('Add photo'));
+    await tester.pumpAndSettle();
   }
 
   testWidgets('posting an item checks the form, then sends it', (tester) async {
@@ -1181,9 +1236,13 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Give it a short name'), findsOneWidget);
     expect(find.text('Enter a price'), findsOneWidget);
+    expect(find.text('Add at least one photo so buyers can see the item.'),
+        findsWidgets);
     expect(find.textContaining('Usual price: FRW 18,000 to FRW 180,000'),
         findsOneWidget);
     expect(fakeMarket.created, isEmpty);
+
+    await addListingPhoto(tester);
 
     final fields = find.byType(TextField);
     await tester.enterText(fields.at(0), 'Oak dining table');
@@ -1215,6 +1274,7 @@ void main() {
     expect(listing.donate, isFalse);
     expect(listing.deliveryByRamba, isTrue);
     expect(listing.payoutPhone, '788111222');
+    expect(listing.photos, isNotEmpty);
     expect(find.byType(PostItemScreen), findsNothing);
     expect(find.byType(SellScreen), findsOneWidget);
     await closeApp(tester);
@@ -1234,6 +1294,8 @@ void main() {
     expect(find.text('Price to rent, per day (FRW)'), findsOneWidget);
     expect(find.textContaining('Usual price: FRW 500 to FRW 6,500 a day'),
         findsOneWidget);
+
+    await addListingPhoto(tester);
 
     final fields = find.byType(TextField);
     await tester.enterText(fields.at(0), 'Plastic chairs');
@@ -1263,6 +1325,7 @@ void main() {
     expect(listing.priceFrw, 0);
     expect(listing.rentPerDayFrw, 5000);
     expect(listing.depositFrw, 0); // the server sets it
+    expect(listing.photos, isNotEmpty);
     await closeApp(tester);
   });
 
@@ -1278,6 +1341,8 @@ void main() {
     expect(find.text('Price to rent, per day (FRW)'), findsNothing);
     expect(find.text('MTN number for your money'), findsNothing);
 
+    await addListingPhoto(tester);
+
     final fields = find.byType(TextField);
     await tester.enterText(fields.at(0), 'Old school desks');
     await tester.enterText(fields.at(1), 'Twenty wooden desks in good shape.');
@@ -1292,6 +1357,7 @@ void main() {
     expect(listing.kind, ListingKind.donate);
     expect(listing.priceFrw, 0);
     expect(listing.payoutPhone, isNull);
+    expect(listing.photos, isNotEmpty);
     await closeApp(tester);
   });
 

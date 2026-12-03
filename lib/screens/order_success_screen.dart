@@ -107,11 +107,14 @@ class OrderSuccessScreen extends StatelessWidget {
                           if (testMode) ...[
                             SizedBox(height: 12 * s),
                             Text(
-                              'Test mode: no real money was taken.',
+                              'Demo mode: no real money was taken. '
+                              'Open My orders → confirm “I received it” to finish the flow and leave a review.',
+                              textAlign: TextAlign.center,
                               style: rambaText(
                                 size: 12 * s,
                                 color: const Color(0xFF6B4E00),
                                 weight: 600,
+                                height: 1.35,
                               ),
                             ),
                           ],

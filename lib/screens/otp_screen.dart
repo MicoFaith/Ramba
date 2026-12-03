@@ -136,14 +136,15 @@ class _OtpScreenState extends State<OtpScreen> {
     _focus.unfocus();
     switch (widget.purpose) {
       case OtpPurpose.login:
+        // Keep AuthGate as the root so logout can return to LoginScreen.
         Navigator.of(context).pushAndRemoveUntil(
           rambaRoute(const SuccessScreen(kind: SuccessKind.loggedIn)),
-          (route) => false,
+          (route) => route.isFirst,
         );
       case OtpPurpose.signup:
         Navigator.of(context).pushAndRemoveUntil(
           rambaRoute(const SuccessScreen(kind: SuccessKind.accountCreated)),
-          (route) => false,
+          (route) => route.isFirst,
         );
       case OtpPurpose.resetPassword:
         Navigator.of(context).pushReplacement(

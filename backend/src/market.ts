@@ -255,7 +255,14 @@ const OPEN: ShipmentStatus[] = ['awaiting_seller', 'preparing', 'ramba_arranging
 export function markPaid(order: Order): void {
   for (const shipment of order.shipments ?? []) {
     if (shipment.status !== 'awaiting_payment') continue;
-    setStatus(shipment, shipment.sellerId === 'ramba' ? 'ramba_arranging' : 'awaiting_seller');
+    if (shipment.sellerId === 'ramba') {
+      setStatus(shipment, 'ramba_arranging');
+      // Demo / mock: Ramba "dispatches" at once so a judge can open the order
+      // and tap "I received it" without an admin step.
+      if (config.mode === 'mock') setStatus(shipment, 'on_the_way');
+    } else {
+      setStatus(shipment, 'awaiting_seller');
+    }
   }
 }
 
@@ -345,7 +352,14 @@ export async function applyAction(
 
   switch (action) {
     case 'accept':
-      setStatus(shipment, shipment.deliveryBy === 'ramba' ? 'ramba_arranging' : 'preparing');
+      if (shipment.deliveryBy === 'ramba') {
+        setStatus(shipment, 'ramba_arranging');
+        // Mock demo: skip the admin dispatch queue so peer + Ramba delivery
+        // can finish end-to-end in one sitting.
+        if (config.mode === 'mock') setStatus(shipment, 'on_the_way');
+      } else {
+        setStatus(shipment, 'preparing');
+      }
       break;
     case 'dispatch':
       setStatus(shipment, 'on_the_way');

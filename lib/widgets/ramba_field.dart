@@ -258,14 +258,22 @@ class ChoiceChips<T> extends StatelessWidget {
                   vertical: 9 * s,
                 ),
                 decoration: BoxDecoration(
-                  color: value == selected
-                      ? RambaColors.brandGreen
-                      : glassColor(0.8),
-                  borderRadius: BorderRadius.circular(20),
+                  gradient: value == selected
+                      ? const LinearGradient(
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                          colors: [
+                            RambaColors.brandGreenMid,
+                            RambaColors.brandGreen,
+                          ],
+                        )
+                      : null,
+                  color: value == selected ? null : glassColor(0.92),
+                  borderRadius: BorderRadius.circular(12),
                   border: Border.all(
                     color: value == selected
                         ? RambaColors.brandGreen
-                        : Colors.white,
+                        : RambaColors.cardBorder,
                   ),
                 ),
                 child: Text(
